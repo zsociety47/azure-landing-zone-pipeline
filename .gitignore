@@ -1,0 +1,16 @@
+# local tool state and secrets
+.handoff/
+CLAUDE.md
+.cursor/rules/handoff.mdc
+*.tfstate
+*.tfstate.backup
+*.tfplan
+.terraform/
+*.env
+.env*
+# never commit ids or keys
+*.pem
+*.key
+*.pfx
+parameters.local.*
+.DS_Store

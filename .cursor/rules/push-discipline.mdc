@@ -1,0 +1,6 @@
+---
+description: Push every repo every session and check for a stale Mac
+alwaysApply: true
+---
+
+At the start of every session, follow `cloud-projects/standards/DAILY-PUSH-CHECKLIST.md`: run `git fetch` and `git status -sb` in each repo listed there, report any repo that is behind or has unpushed commits, and push or pull before new work. At the end of every session, commit and push every repo that changed, update the tracker, and run `envctl.sh --check`. Never commit secrets, Terraform state, or subscription ids.
