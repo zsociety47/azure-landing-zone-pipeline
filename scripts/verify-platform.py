@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Reads the live Azure side of stage 1 (platform root) and prints PASS or FAIL.
+
+Needs: az signed in to the right subscription (az login).
+Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
+Side effects: none. Does not print subscription, tenant, client or principal ids.
+"""
+import json
+import subprocess
+import sys
+
+# Change these in one place.
+SUFFIX = "zeon01"
+PLATFORM_RG = f"rg-platform-{SUFFIX}"
+LAB_RG = f"rg-labstate-{SUFFIX}"
+LAB_ACCOUNT = f"stlabstate{SUFFIX}"
+STATE_RG = f"rg-tfstate-{SUFFIX}"
+STATE_ACCOUNT = f"sttfstate{SUFFIX}"
+STATE_CONTAINER = "tfstate-landingzone"
+REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
+TAGS = {"owner": "zeon", "project": "azure-landing-zone-pipeline"}
+GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
+             "Storage Blob Data Contributor", "Cost Management Reader",
+             "Log Analytics Reader", "Log Analytics Data Reader", "Monitoring Reader"]
+TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
+NOT_ACTIONS = {"Microsoft.Resources/subscriptions/resourceGroups/delete",
+               "Microsoft.Authorization/*/delete", "Microsoft.Authorization/*/write",
+               "Microsoft.ManagedIdentity/*/delete", "Microsoft.Consumption/budgets/delete"}
+
+failed = False
+
+
+def az(*args):
+    """Read one thing as JSON. Returns None if it is missing or unreadable."""
+    run = subprocess.run(["az", *args, "-o", "json"], capture_output=True, text=True)
+    if run.returncode != 0 or not run.stdout.strip():
+        return None
+    return json.loads(run.stdout)
+
+
+def check(number, label, ok, found="nothing or not as declared"):
+    global failed
+    print(f"{number:02d}  {label}: " + ("PASS" if ok else f"FAIL (found {found})"))
+    failed = failed or not ok
+
+
+account = az("account", "show")
+if account is None:
+    sys.exit("SKIP all: az is not signed in.")
+SUB = f"/subscriptions/{account['id']}"
+CONTAINER_ID = (f"{SUB}/resourceGroups/{STATE_RG}/providers/Microsoft.Storage/"
+                f"storageAccounts/{STATE_ACCOUNT}/blobServices/default/containers/{STATE_CONTAINER}")
+
+for number, name in ((1, PLATFORM_RG), (2, LAB_RG)):
+    group = az("group", "show", "-n", name) or {}
+    check(number, f"{name} exists with owner and project tags", group.get("tags") == TAGS)
+
+sa = az("storage", "account", "show", "-n", LAB_ACCOUNT, "-g", LAB_RG) or {}
+check(3, "lab state account: no keys, no public blobs, TLS 1.2, HTTPS only, no local users",
+      sa.get("allowSharedKeyAccess") is False and sa.get("allowBlobPublicAccess") is False
+      and sa.get("minimumTlsVersion") == "TLS1_2" and sa.get("enableHttpsTrafficOnly") is True
+      and sa.get("isLocalUserEnabled") is False)
+
+blob = az("storage", "account", "blob-service-properties", "show",
+          "--account-name", LAB_ACCOUNT, "-g", LAB_RG) or {}
+kept = [blob.get(k) or {} for k in ("deleteRetentionPolicy", "containerDeleteRetentionPolicy")]
+check(4, "lab state account: versioning on, 7-day soft delete",
+      blob.get("isVersioningEnabled") is True
+      and all(p.get("enabled") and p.get("days") == 7 for p in kept))
+
+principals = {}
+for number, name, subject in ((5, "id-platform", f"{REPO}:environment:platform-apply"),
+                              (6, "id-platform-plan", f"{REPO}:pull_request"),
+                              (7, "id-teardown", f"{REPO}:environment:lab-teardown")):
+    identity = az("identity", "show", "-n", name, "-g", PLATFORM_RG) or {}
+    principals[name] = identity.get("principalId")
+    creds = az("identity", "federated-credential", "list",
+               "--identity-name", name, "-g", PLATFORM_RG) or []
+    check(number, f"{name} exists with exactly one GitHub sign-in, the expected one",
+          len(creds) == 1 and creds[0].get("subject") == subject
+          and creds[0].get("issuer") == "https://token.actions.githubusercontent.com"
+          and creds[0].get("audiences") == ["api://AzureADTokenExchange"])
+
+roles = az("role", "definition", "list", "--name", TEARDOWN_ROLE) or []
+perms = roles[0]["permissions"][0] if len(roles) == 1 else {}
+check(8, "teardown custom role: read and delete only, with the five exclusions",
+      set(perms.get("actions", [])) == {"*/read", "*/delete"}
+      and set(perms.get("notActions", [])) == NOT_ACTIONS and not perms.get("dataActions"))
+
+assignments = az("role", "assignment", "list", "--all") or []
+
+
+def held(name):
+    """(role name, where) for one identity, with ids replaced by labels."""
+    where = {SUB.lower(): "subscription", CONTAINER_ID.lower(): "state container"}
+    return sorted((a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
+                  for a in assignments if principals[name] and a["principalId"] == principals[name])
+
+
+expected = {
+    "id-platform": [("Contributor", "subscription"),
+                    ("Resource Policy Contributor", "subscription"),
+                    ("Role Based Access Control Administrator", "subscription"),
+                    ("Storage Blob Data Contributor", "state container")],
+    "id-platform-plan": [("Reader", "subscription")],
+    "id-teardown": [],
+}
+for number, (name, want) in enumerate(expected.items(), start=9):
+    got = held(name)
+    check(number, f"{name} holds exactly its {len(want)} role(s), no more",
+          principals[name] is not None and got == sorted(want), got)
+
+condition = next((a.get("condition") or "" for a in assignments
+                  if a["principalId"] == principals["id-platform"]
+                  and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
+guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE]
+         for r in (az("role", "definition", "list", "--name", n) or [])]
+listed = {g.strip() for part in condition.split("GuidEquals {")[1:]
+          for g in part.split("}")[0].split(",")}
+check(12, "role granting is limited to the allow-list and to app identities, on add and remove",
+      len(guids) == 9 and listed == set(guids)
+      and condition.count("'ServicePrincipal'") == 2
+      and "roleAssignments/write" in condition and "roleAssignments/delete" in condition)
+
+state = az("storage", "account", "show", "-n", STATE_ACCOUNT, "-g", STATE_RG) or {}
+box = az("storage", "container-rm", "show", "--storage-account", STATE_ACCOUNT,
+         "-n", STATE_CONTAINER, "-g", STATE_RG)
+check(13, "platform state container exists on an account with keys off",
+      box is not None and state.get("allowSharedKeyAccess") is False)
+
+sys.exit(1 if failed else 0)

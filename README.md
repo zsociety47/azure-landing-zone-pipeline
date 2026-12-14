@@ -6,22 +6,22 @@ A scaled-down Azure landing zone for regulated (financial services style) worklo
 
 **Scope:** Microsoft's landing zone model uses management groups and one subscription per workload. With one personal subscription, this project uses **resource-group vending** instead of subscription vending. The split of responsibilities is the same.
 
-Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-0002-landing-zone-stage-1.md). Picture: [docs/design/architecture-v2.png](docs/design/architecture-v2.png).
+Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-0002-landing-zone-stage-1.md). Picture: [docs/design/architecture-v5.png](docs/design/architecture-v5.png).
 
 ## Layers
 
 | Layer | What it holds | Lifetime |
 |---|---|---|
 | 0 Bootstrap | Terraform state storage (Entra ID sign-in only, delete lock), platform pipeline identity with limited role-granting rights | Kept between sessions, near-zero cost |
-| 1 Platform | Log Analytics workspace, activity-log export and role/policy change alert, subscription budget and email alerts, audit-only Azure Policy, Microsoft Defender for Cloud free tier | Applied first, destroyed last |
-| 2 Vending | Per lab: resource group, runtime and pipeline managed identities (GitHub federated credential), read roles the lab requests, budget link to the lab's alert receiver | One module call per lab |
+| 1 Platform | Read-only plan identity, nightly teardown identity, lab state account, Log Analytics workspace, activity-log export and role/policy change alert, subscription budget and email alerts, audit-only Azure Policy, Microsoft Defender for Cloud free tier | Applied first, destroyed last |
+| 2 Vending | Per lab: resource group, runtime, plan and apply managed identities (plan and apply wait for approval), its own state container, read roles the lab requests, budget link to the lab's alert receiver | One module call per lab |
 | 3 Workloads | Each lab repo's own resources (first: Cost Dashboard) | Applied, recorded, destroyed per session |
 
 ## Stages
 
 | Stage | What it proves | Status |
 |---|---|---|
-| 1 Platform and vending | Layers 0-2 above, with the Cost Dashboard as the first vended lab | not started |
+| 1 Platform and vending | Layers 0-2 above, with the Cost Dashboard as the first vended lab | planned, not applied |
 | 2 Connectivity | Hub network behind an off-by-default switch: Azure Firewall with policy, Azure Bastion, spoke peering and routes | not started |
 | 3 Operate | Azure Monitor, Application Insights, service level objectives, backup and disaster recovery test | not started |
 | Later | Bicep port of the platform with Azure Verified Modules | not started |
@@ -30,11 +30,26 @@ Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to
 
 ## Layout
 
-- `infra/modules/` Terraform modules (platform, vending, hub)
-- `infra/environments/` root configurations per layer
-- `.github/workflows/` plan on pull request, apply on merge with approval (added in stage 1)
+- `layer0/` copy of the shared state account, applied once by hand. The pipeline does not apply it.
+- `infra/modules/vending/` one lab: resource group, identities, optional spoke
+- `infra/environments/platform/` platform root. The labs map is empty until a lab is vended.
+- `.github/workflows/` plan on pull request, apply on merge with environment approval, nightly lab teardown (off until enabled)
 - `scripts/` one verify script per apply, a verify-all, and a teardown check
 - `docs/` design record, decision records, architecture pictures
+
+## Run this as yourself
+
+The names committed here stay this proof. Change only the owner slot (`zeon01`, and `owner = zeon`).
+
+| This proof | Their copy | File |
+|---|---|---|
+| `rg-tfstate-zeon01`, `sttfstatezeon01` | `rg-tfstate-ada01`, `sttfstateada01` | [layer0/variables.tf](layer0/variables.tf) |
+| `rg-platform-zeon01`, `owner = zeon` | `rg-platform-ada01`, `owner = ada` | [infra/environments/platform/variables.tf](infra/environments/platform/variables.tf) |
+| `rg-<lab>-zeon01` | `rg-<lab>-ada01` | [infra/modules/vending/variables.tf](infra/modules/vending/variables.tf) (`name_suffix`) |
+
+Inside a group, `vnet-spoke`, `snet-spoke`, and `nsg-spoke` stay. The alert address is not in the repo. Pass it as `TF_VAR_alert_email`.
+
+Stage 1 is planned and not applied. The hub is off. `layer0/` has no backend block, so a plan of that folder does not adopt the live state file.
 
 ## Rules
 
