@@ -1,6 +1,6 @@
 # Design record: Azure Landing Zone (KAN-40, Lab 25) · draft 0.9 (decisions 1-26 agreed)
 
-Drafted by Claude on 10 Dec 2026 for Zeon, before any build. Status: **draft 0.9.** Decisions 1-26 agreed. Zeon agreed decisions 1-10 on 10 Dec 2026 after three-way reviews (Claude, Gemini, DeepSeek) of the draft and of diagram v1. The current picture is docs/design/architecture-v5.png and it predates decisions 23-26.
+Drafted by Claude on 10 Dec 2026 for Zeon, before any build. Status: **draft 0.9.** Decisions 1-26 agreed. Zeon agreed decisions 1-10 on 10 Dec 2026 after three-way reviews (Claude, Gemini, DeepSeek) of the draft and of diagram v1. The current picture is docs/design/architecture-v6.png.
 
 ## Why this lab moves to the front
 
