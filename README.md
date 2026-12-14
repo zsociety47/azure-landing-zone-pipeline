@@ -6,7 +6,7 @@ A scaled-down Azure landing zone for regulated (financial services style) worklo
 
 **Scope:** Microsoft's landing zone model uses management groups and one subscription per workload. With one personal subscription, this project uses **resource-group vending** instead of subscription vending. The split of responsibilities is the same.
 
-Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-0002-landing-zone-stage-1.md). Picture: [docs/design/architecture-v5.png](docs/design/architecture-v5.png) (drawn before the latest decisions).
+Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-0002-landing-zone-stage-1.md). Picture: [docs/design/architecture-v6.png](docs/design/architecture-v6.png), with one picture per stage in [docs/design/stages](docs/design/stages).
 
 ## Layers
 
