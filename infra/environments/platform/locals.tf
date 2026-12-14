@@ -1,6 +1,6 @@
-# Platform tags. This group stays up, so it has no expires-on tag
-# and no lifetime = 1d. The sweep deletes lifetime = 1d only.
-# The CanNotDelete lock is the other safeguard. No timestamp().
+# Platform tags. This group stays up, so it has no expires-on tag. No timestamp().
+# The sweep removes lab resources only by expires-on.
+# A delete lock on the state group is added in stage 4.
 
 locals {
   tags = {

@@ -1,6 +1,6 @@
 # Choices that are hard to change later
 
-Read this before stage 1 is applied. Full reasoning is in DESIGN.md. This is not a list of every resource.
+Read this before changing names or starting the next stage. Full reasoning is in DESIGN.md. This is not a list of every resource.
 
 ## Names
 | What | Name | Built in stage |

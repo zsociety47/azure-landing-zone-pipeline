@@ -1,5 +1,7 @@
 # ADR-0002: Landing zone stage 1 — Terraform, GitHub Actions, resource-group vending
 
+Later decisions in docs/DESIGN.md revise parts of this record (plan review, policy, picture); DESIGN.md wins.
+
 - **Status:** Accepted, Thu 2026-12-10, 2:55 PM ET. Supersedes the Bicep and Azure DevOps plan of 2 Dec. Partly amends ADR-0001: hub-and-spoke stays, but moves to stage 2.
 - **Decider:** Zeon. **Cross-checked by:** Claude, Gemini notebook, DeepSeek (two rounds: draft 0.1 and diagram v1).
 - **Design record:** docs/DESIGN.md draft 0.3. **Picture:** docs/design/architecture-v2.png.
