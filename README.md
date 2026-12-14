@@ -54,5 +54,5 @@ Stage 1 is planned and not applied. The hub is off. `layer0/` has no backend blo
 ## Rules
 
 - Nothing is listed as built unless a verify script or dated screenshot proves it.
-- No resources left running: labs are destroyed after each session, the platform after the last lab; the firewall is off by default.
+- No lab resources left running: labs are destroyed after each session; the platform and state storage stay up; the firewall is off by default.
 - No secrets, subscription ids or state files in Git.
