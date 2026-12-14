@@ -70,7 +70,7 @@ check(4, "lab state account: versioning on, 7-day soft delete",
 
 principals = {}
 for number, name, subject in ((5, "id-platform", f"{REPO}:environment:platform-apply"),
-                              (6, "id-platform-plan", f"{REPO}:pull_request"),
+                              (6, "id-platform-plan", f"{REPO}:ref:refs/heads/main"),
                               (7, "id-teardown", f"{REPO}:environment:lab-teardown")):
     identity = az("identity", "show", "-n", name, "-g", PLATFORM_RG) or {}
     principals[name] = identity.get("principalId")
@@ -102,7 +102,8 @@ expected = {
                     ("Resource Policy Contributor", "subscription"),
                     ("Role Based Access Control Administrator", "subscription"),
                     ("Storage Blob Data Contributor", "state container")],
-    "id-platform-plan": [("Reader", "subscription")],
+    "id-platform-plan": [("Reader", "subscription"),
+                         ("Storage Blob Data Reader", "state container")],
     "id-teardown": [],
 }
 for number, (name, want) in enumerate(expected.items(), start=9):

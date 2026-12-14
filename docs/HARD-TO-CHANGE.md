@@ -25,7 +25,7 @@ Azure does not let you rename these. A change means delete and rebuild.
 |---|---|---|---|
 | `id-platform` | `platform-apply` environment | Contributor, Resource Policy Contributor, limited role granting | subscription |
 | | | write state | `tfstate-landingzone` |
-| `id-platform-plan` | pull requests | read only | subscription (no state access) |
+| `id-platform-plan` | plan job on `main` | read only | subscription, platform state container |
 | `id-teardown` | `lab-teardown` environment | read and delete (custom role) | each lab group, given in stage 4 |
 | `id-workload-<lab>`, `id-plan-<lab>` | `lab-apply-<lab>`, `lab-plan-<lab>` | apply, plan | that lab, stage 4 |
 

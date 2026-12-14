@@ -1,6 +1,7 @@
 # id-platform writes. It signs in only from the platform-apply
 # environment, which waits for approval. id-platform-plan is what
-# pull requests use, and it can only read. No app registration and
+# the plan job on main uses, and it can only read. Pull requests
+# have no Azure sign-in. No app registration and
 # no stored password. A break-glass Owner stays outside Terraform.
 # Nothing here grants Owner or User Access Administrator.
 
@@ -56,12 +57,12 @@ resource "azurerm_user_assigned_identity" "platform_plan" {
   tags                = local.tags
 }
 
-resource "azurerm_federated_identity_credential" "pull_request" {
-  name                      = "github-pull-request"
+resource "azurerm_federated_identity_credential" "plan" {
+  name                      = "github-main-plan"
   user_assigned_identity_id = azurerm_user_assigned_identity.platform_plan.id
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = "https://token.actions.githubusercontent.com"
-  subject                   = local.pull_request_subject
+  subject                   = local.plan_subject
 }
 
 resource "azurerm_federated_identity_credential" "apply" {
@@ -110,12 +111,21 @@ resource "azurerm_role_assignment" "platform_role_admin" {
   description                      = "May grant only the allow-list, and only to app identities. Owner is not on the list."
 }
 
-# Plan only. A pull request can edit its own workflow file, so
-# this identity must not be able to write.
+# Plan only, so this identity must not be able to write. Only
+# code already merged to main can sign in as it.
 resource "azurerm_role_assignment" "platform_plan_reader" {
   scope                            = data.azurerm_subscription.current.id
   role_definition_name             = "Reader"
   principal_id                     = azurerm_user_assigned_identity.platform_plan.principal_id
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
+}
+
+resource "azurerm_role_assignment" "platform_plan_state" {
+  scope                            = data.azurerm_storage_container.state.id
+  role_definition_name             = "Storage Blob Data Reader"
+  principal_id                     = azurerm_user_assigned_identity.platform_plan.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the plan job on main read state. It plans with -lock=false."
 }
