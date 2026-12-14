@@ -21,7 +21,7 @@ Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-
 
 | Stage | What it proves | Status |
 |---|---|---|
-| 1 Platform and vending | Layers 0-2 above, with the Cost Dashboard as the first vended lab | planned, not applied |
+| 1 Platform and vending | Layers 0-2 above, with the Cost Dashboard as the first vended lab | in progress: platform identities, permissions and lab state storage applied |
 | 2 Connectivity | Hub network behind an off-by-default switch: Azure Firewall with policy, Azure Bastion, spoke peering and routes | not started |
 | 3 Operate | Azure Monitor, Application Insights, service level objectives, backup and disaster recovery test | not started |
 | Later | Bicep port of the platform with Azure Verified Modules | not started |
@@ -33,7 +33,7 @@ Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to
 - `layer0/` copy of the shared state account, applied once by hand. The pipeline does not apply it.
 - `infra/modules/vending/` one lab: resource group, identities, optional spoke
 - `infra/environments/platform/` platform root. The labs map is empty until a lab is vended.
-- `.github/workflows/` plan on pull request, apply on merge with environment approval, nightly lab teardown (off until enabled)
+- `.github/workflows/` (not written yet): format, validate and lint on pull request with no Azure sign-in; after merge, plan, approval, then apply; nightly lab teardown (off until enabled)
 - `scripts/` one verify script per apply, a verify-all, and a teardown check
 - `docs/` design record, decision records, architecture pictures
 
@@ -49,7 +49,7 @@ The names committed here stay this proof. Change only the owner slot (`zeon01`, 
 
 Inside a group, `vnet-spoke`, `snet-spoke`, and `nsg-spoke` stay. The alert address is not in the repo. Pass it as `TF_VAR_alert_email`.
 
-Stage 1 is planned and not applied. The hub is off. `layer0/` has no backend block, so a plan of that folder does not adopt the live state file.
+Stage 1 is in progress: the platform identities, their permissions and the lab state storage are applied, and no lab is vended yet. The hub is off. `layer0/` has no backend block, so a plan of that folder does not adopt the live state file.
 
 ## Rules
 
