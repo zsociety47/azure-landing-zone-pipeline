@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Terraform providers. Add a github-actions entry when the first workflow lands (stage 2).
+  - package-ecosystem: "terraform"
+    directory: "/infra/environments/platform"
+    schedule:
+      interval: "monthly"
