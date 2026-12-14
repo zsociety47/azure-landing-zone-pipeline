@@ -43,9 +43,11 @@ The names committed here stay this proof. Change only the owner slot (`zeon01`, 
 
 | This proof | Their copy | File |
 |---|---|---|
-| `rg-tfstate-zeon01`, `sttfstatezeon01` | `rg-tfstate-ada01`, `sttfstateada01` | [layer0/variables.tf](layer0/variables.tf) |
+| `rg-tfstate-zeon01`, `sttfstatezeon01` | `rg-tfstate-ada01`, `sttfstateada01` | `layer0/variables.tf` (added later) |
 | `rg-platform-zeon01`, `owner = zeon` | `rg-platform-ada01`, `owner = ada` | [infra/environments/platform/variables.tf](infra/environments/platform/variables.tf) |
-| `rg-<lab>-zeon01` | `rg-<lab>-ada01` | [infra/modules/vending/variables.tf](infra/modules/vending/variables.tf) (`name_suffix`) |
+| `rg-<lab>-zeon01` | `rg-<lab>-ada01` | `infra/modules/vending/variables.tf` (added later) (`name_suffix`) |
+
+Files marked "added later" are not in the repository yet. They are published after they have been checked against the current design decisions.
 
 Inside a group, `vnet-spoke`, `snet-spoke`, and `nsg-spoke` stay. The alert address is not in the repo. Pass it as `TF_VAR_alert_email`.
 
