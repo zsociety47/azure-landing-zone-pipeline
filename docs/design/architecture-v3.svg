@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1920" viewBox="0 0 1920 1920">
+  <rect width="1920" height="1920" fill="#ffffff"/>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0078d4"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6e7681"/>
+    </marker>
+  </defs>
+
+  <text x="40" y="48" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="28" font-weight="700" fill="#1f2328">Azure landing zone · design version 3</text>
+  <text x="40" y="78" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="15" fill="#57606a">DESIGN.md decisions 1-12 · 11 Dec 2026 · Terraform and GitHub Actions · one subscription, resource-group vending</text>
+
+  <!-- GitHub -->
+  <rect x="36" y="108" width="300" height="760" rx="14" fill="none" stroke="#6e7681" stroke-width="2.4"/>
+  <text x="56" y="140" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#1f2328">GitHub</text>
+  <text x="56" y="162" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">OpenID Connect, no stored secrets</text>
+
+  <rect x="56" y="188" width="260" height="150" rx="12" fill="#6e7681"/>
+  <text x="186" y="236" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Platform workflow</text>
+  <text x="186" y="260" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">azure-landing-zone-pipeline</text>
+  <text x="186" y="282" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">plan on pull request</text>
+  <text x="186" y="304" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">apply on merge, after approval</text>
+
+  <text x="186" y="390" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#6e7681" text-anchor="middle">1 · OpenID Connect token</text>
+  <text x="186" y="410" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">into id-platform</text>
+
+  <rect x="56" y="470" width="260" height="170" rx="12" fill="#6e7681"/>
+  <text x="186" y="518" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Lab workflow</text>
+  <text x="186" y="542" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">one labs repo</text>
+  <text x="186" y="564" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">one folder per lab</text>
+  <text x="186" y="586" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">that lab's identity only</text>
+  <text x="186" y="608" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">decision 10</text>
+
+  <text x="186" y="700" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#6e7681" text-anchor="middle">4 · OpenID Connect token</text>
+  <text x="186" y="720" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">into id-workload-&lt;lab&gt;</text>
+
+  <!-- Subscription -->
+  <rect x="360" y="108" width="1524" height="1496" rx="14" fill="none" stroke="#0078d4" stroke-width="2.4"/>
+  <text x="384" y="140" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="18" font-weight="700" fill="#0078d4">Azure subscription</text>
+  <text x="384" y="162" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">One subscription. Each lab gets a resource group, not its own subscription.</text>
+
+  <!-- Layer 0 -->
+  <rect x="384" y="182" width="1476" height="376" rx="14" fill="#f3f8fd" stroke="#0078d4" stroke-width="2.4"/>
+  <text x="404" y="214" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#0078d4">Layer 0 · rg-tfstate-zeon01 · decision 11</text>
+  <text x="404" y="236" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">Already in Azure. The cleanup sweep's never-touch list includes this group. The four boxes are safeguards still to add.</text>
+
+  <rect x="404" y="256" width="460" height="184" rx="12" fill="#107c10"/>
+  <text x="634" y="292" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">id-platform</text>
+  <text x="634" y="316" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">Signs in from the platform workflow</text>
+  <text x="634" y="338" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">Contributor on the subscription</text>
+  <text x="634" y="360" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">Resource Policy Contributor</text>
+  <text x="634" y="382" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">RBAC Admin, allow-list only</text>
+  <text x="634" y="404" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">May write this state account</text>
+
+  <rect x="1180" y="256" width="640" height="184" rx="12" fill="#0078d4"/>
+  <text x="1500" y="292" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">sttfstatezeon01</text>
+  <text x="1500" y="316" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Storage account · Terraform state</text>
+  <text x="1500" y="338" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">One blob key per root</text>
+  <text x="1500" y="360" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Entra ID sign-in only</text>
+  <text x="1500" y="382" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Shared key access is off</text>
+  <text x="1500" y="404" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">No expires-on tag</text>
+
+  <rect x="404" y="456" width="342" height="82" rx="10" fill="#ffffff" stroke="#0078d4" stroke-width="1.8"/>
+  <text x="575" y="488" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="700" fill="#0078d4" text-anchor="middle">CanNotDelete lock</text>
+  <text x="575" y="512" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">On this resource group</text>
+
+  <rect x="762" y="456" width="342" height="82" rx="10" fill="#ffffff" stroke="#0078d4" stroke-width="1.8"/>
+  <text x="933" y="488" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="700" fill="#0078d4" text-anchor="middle">Blob versioning</text>
+  <text x="933" y="512" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">On the state account</text>
+
+  <rect x="1120" y="456" width="342" height="82" rx="10" fill="#ffffff" stroke="#0078d4" stroke-width="1.8"/>
+  <text x="1291" y="488" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="700" fill="#0078d4" text-anchor="middle">Soft delete</text>
+  <text x="1291" y="512" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">On the state blobs</text>
+
+  <rect x="1478" y="456" width="342" height="82" rx="10" fill="#ffffff" stroke="#0078d4" stroke-width="1.8"/>
+  <text x="1649" y="488" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="700" fill="#0078d4" text-anchor="middle">Applied once by hand</text>
+  <text x="1649" y="512" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">layer0/ · do not re-apply blindly</text>
+
+  <!-- Layer 1 -->
+  <rect x="384" y="578" width="1476" height="270" rx="14" fill="#f3f8fd" stroke="#0078d4" stroke-width="2.4"/>
+  <text x="404" y="610" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#0078d4">Layer 1 · rg-platform-zeon01 · platform landing zone</text>
+  <text x="404" y="632" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">Shared services every lab uses. This group stays up (decision 7). Near-zero cost while the hub is off.</text>
+
+  <rect x="404" y="652" width="444" height="172" rx="12" fill="#0078d4"/>
+  <text x="626" y="700" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">log-platform-zeon01</text>
+  <text x="626" y="724" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Log Analytics workspace</text>
+  <text x="626" y="746" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Subscription activity log</text>
+  <text x="626" y="768" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Alert on role and policy writes</text>
+
+  <rect x="890" y="652" width="444" height="172" rx="12" fill="#0078d4"/>
+  <text x="1112" y="700" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Budget and action group</text>
+  <text x="1112" y="724" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Subscription budget</text>
+  <text x="1112" y="746" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Emails the owner</text>
+  <text x="1112" y="768" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Lab receiver from the vending file</text>
+
+  <rect x="1376" y="652" width="444" height="172" rx="12" fill="#0078d4"/>
+  <text x="1598" y="700" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Azure Policy and Defender</text>
+  <text x="1598" y="724" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Subscription scope</text>
+  <text x="1598" y="746" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Regions, tags, public access</text>
+  <text x="1598" y="768" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Audit only · Defender free tier on</text>
+
+  <!-- Layer 2 lab -->
+  <rect x="384" y="868" width="1476" height="420" rx="14" fill="#f3f8fd" stroke="#0078d4" stroke-width="2.4"/>
+  <text x="404" y="900" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#0078d4">Layer 2 · rg-&lt;lab&gt;-zeon01 · application landing zone</text>
+  <text x="404" y="922" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">Vending creates this group. It is destroyed with the lab. The spoke exists only when needs_network is true.</text>
+
+  <rect x="404" y="948" width="320" height="150" rx="12" fill="#107c10"/>
+  <text x="564" y="992" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">id-workload-&lt;lab&gt;</text>
+  <text x="564" y="1016" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">Lab pipeline identity</text>
+  <text x="564" y="1038" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Contributor on this group only</text>
+  <text x="564" y="1060" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Blob Data on its own state key</text>
+
+  <rect x="404" y="1114" width="320" height="148" rx="12" fill="#107c10"/>
+  <text x="564" y="1158" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">uami-&lt;lab&gt;</text>
+  <text x="564" y="1182" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#ffffff" text-anchor="middle">User-assigned identity</text>
+  <text x="564" y="1204" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Platform creates it up front</text>
+  <text x="564" y="1226" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Lab resources attach it</text>
+
+  <rect x="752" y="948" width="310" height="314" rx="12" fill="#0078d4"/>
+  <text x="907" y="1048" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Workload</text>
+  <text x="907" y="1076" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">The lab repo owns these</text>
+  <text x="907" y="1100" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Example: Cost Dashboard</text>
+  <text x="907" y="1122" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Logic App and action group</text>
+  <text x="907" y="1144" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Reads platform outputs</text>
+
+  <!-- Spoke, decision 12 -->
+  <rect x="1090" y="948" width="730" height="314" rx="12" fill="#ffffff" stroke="#0078d4" stroke-width="2.4"/>
+  <text x="1455" y="980" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#0078d4" text-anchor="middle">Spoke network · decision 12</text>
+  <text x="1455" y="1002" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a" text-anchor="middle">Vending creates it inside this group. It dies with the lab.</text>
+
+  <rect x="1110" y="1020" width="330" height="218" rx="12" fill="#0078d4"/>
+  <text x="1275" y="1062" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">vnet-spoke</text>
+  <text x="1275" y="1086" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Virtual network</text>
+  <text x="1275" y="1110" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">One /24 from one shared /16</text>
+  <text x="1275" y="1132" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">The module assigns the range</text>
+  <text x="1275" y="1154" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">No public IP address</text>
+  <text x="1275" y="1176" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">snet-spoke holds the /24</text>
+
+  <rect x="1460" y="1020" width="330" height="218" rx="12" fill="#0078d4"/>
+  <text x="1625" y="1062" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">nsg-spoke</text>
+  <text x="1625" y="1086" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#ffffff" text-anchor="middle">Network security group</text>
+  <text x="1625" y="1110" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Deny by default</text>
+  <text x="1625" y="1132" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Attached to snet-spoke</text>
+  <text x="1625" y="1154" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">Unpeered while the hub is off</text>
+  <text x="1625" y="1176" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#e8f0fe" text-anchor="middle">hub_vnet_id is empty</text>
+
+  <!-- Hub stage 2 -->
+  <rect x="384" y="1388" width="1476" height="192" rx="14" fill="none" stroke="#6e7681" stroke-width="2.4" stroke-dasharray="10 7"/>
+  <text x="404" y="1420" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="16" font-weight="700" fill="#1f2328">Hub · stage 2 · off by default</text>
+  <text x="404" y="1442" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">Not built in stage 1. Spokes stay unpeered until this switch is on.</text>
+  <text x="404" y="1476" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">vnet-hub · virtual network</text>
+  <text x="404" y="1502" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">afw-hub · Azure Firewall and its policy</text>
+  <text x="404" y="1528" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">bas-hub · Azure Bastion</text>
+  <text x="1120" y="1476" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">Turned on only for the networking stage</text>
+  <text x="1120" y="1502" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">Peering is added only when hub_vnet_id is set</text>
+  <text x="1120" y="1528" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="14" fill="#57606a">About $900 a month if the firewall stays on</text>
+
+  <!-- Arrows -->
+  <path d="M316,263 H348 V344 H404" fill="none" stroke="#6e7681" stroke-width="2.6" stroke-dasharray="10 7" stroke-linejoin="round" marker-end="url(#arrow-gray)"/>
+  <path d="M864,348 H1180" fill="none" stroke="#0078d4" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="922" y="326" width="200" height="44" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="1022" y="344" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#0078d4" text-anchor="middle">2 · writes state</text>
+  <text x="1022" y="362" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="12" fill="#57606a" text-anchor="middle">Blob Data Contributor</text>
+
+  <path d="M316,555 H348 V1023 H404" fill="none" stroke="#6e7681" stroke-width="2.6" stroke-dasharray="10 7" stroke-linejoin="round" marker-end="url(#arrow-gray)"/>
+
+  <path d="M1455,1302 V1374" fill="none" stroke="#6e7681" stroke-width="2.6" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <rect x="1472" y="1318" width="268" height="40" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="1606" y="1343" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" font-weight="600" fill="#6e7681" text-anchor="middle">not peered while the hub is off</text>
+
+  <!-- Legend and caption -->
+  <path d="M40,1644 H86" fill="none" stroke="#0078d4" stroke-width="2.6"/>
+  <text x="96" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">data path</text>
+  <path d="M190,1644 H236" fill="none" stroke="#6e7681" stroke-width="2.6" stroke-dasharray="10 7"/>
+  <text x="246" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">deploy path</text>
+  <path d="M360,1644 H406" fill="none" stroke="#6e7681" stroke-width="2.6" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <text x="416" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">peering, not connected</text>
+  <rect x="620" y="1636" width="16" height="16" rx="4" fill="#0078d4"/>
+  <text x="644" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">Azure resource</text>
+  <rect x="780" y="1636" width="16" height="16" rx="4" fill="#107c10"/>
+  <text x="804" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">identity</text>
+  <rect x="890" y="1636" width="16" height="16" rx="4" fill="#6e7681"/>
+  <text x="914" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">GitHub</text>
+  <rect x="990" y="1636" width="16" height="16" rx="3" fill="none" stroke="#6e7681" stroke-dasharray="3 2"/>
+  <text x="1014" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">stage 2, off, not built</text>
+  <rect x="1200" y="1636" width="16" height="16" rx="3" fill="#ffffff" stroke="#0078d4"/>
+  <text x="1224" y="1649" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="13" fill="#57606a">safeguard still to add</text>
+
+  <text x="40" y="1708" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="15" fill="#57606a">Version 3 adds decision 11: keep the existing state account, and add a lock, blob versioning, soft delete, and the never-touch list.</text>
+  <text x="40" y="1736" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="15" fill="#57606a">Decision 12: a lab that needs a network gets its own spoke, unpeered, with a deny-by-default security group and no public IP. The hub stays off until stage 2.</text>
+  <text x="40" y="1764" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="15" fill="#57606a">Order: the state account is already there. Apply the platform. Vend a lab. Destroy only the lab. Platform and bootstrap stay up.</text>
+  <text x="40" y="1792" font-family="Inter, 'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif" font-size="15" fill="#57606a">id-platform may grant only an allow-list of roles. A break-glass Owner stays outside Terraform. No public IP is created on a spoke. Nothing in this picture was applied in this session.</text>
+</svg>

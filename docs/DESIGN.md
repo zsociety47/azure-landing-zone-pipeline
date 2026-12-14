@@ -1,6 +1,6 @@
-# Design record: Azure Landing Zone (KAN-40, Lab 25) · draft 0.3 (decisions 1-6 agreed, review fixes in)
+# Design record: Azure Landing Zone (KAN-40, Lab 25) · draft 0.9 (decisions 1-26 agreed)
 
-Drafted by Claude on 10 Dec 2026 for Zeon, before any build. Status: **draft 0.3.** Zeon agreed decisions 1-6 on 10 Dec 2026 after three-way reviews (Claude, Gemini, DeepSeek) of the draft and of diagram v1. Picture: docs/design/architecture-v2.png.
+Drafted by Claude on 10 Dec 2026 for Zeon, before any build. Status: **draft 0.9.** Decisions 1-26 agreed. Zeon agreed decisions 1-10 on 10 Dec 2026 after three-way reviews (Claude, Gemini, DeepSeek) of the draft and of diagram v1. The current picture is docs/design/architecture-v5.png and it predates decisions 23-26.
 
 ## Why this lab moves to the front
 
@@ -13,15 +13,15 @@ Real landing zones use management groups and one subscription per workload. With
 ## Layers
 
 **0. Bootstrap (once, from the laptop, kept between sessions, near-zero cost)**
-- Terraform state storage `sttfstatezeon01` (already exists in `rg-tfstate-zeon01`). Entra ID sign-in only, shared key access off. CanNotDelete lock on `rg-tfstate-zeon01`.
+- Terraform state storage `sttfstatezeon01` (already exists in `rg-tfstate-zeon01`). Entra ID sign-in only, shared key access off. A CanNotDelete lock on `rg-tfstate-zeon01` is planned for stage 4, not present.
 - Two pipeline identities, OpenID Connect (OIDC) federated, no stored secrets:
-  - `id-platform`: Contributor and Resource Policy Contributor on the subscription (Contributor alone cannot write policy assignments), Storage Blob Data Contributor on the state container, plus Role Based Access Control (RBAC) Administrator **with a condition** limiting the roles it may assign to an allow-list: reader roles, Storage Blob Data roles, and Contributor (decision 6). Never Owner, User Access Administrator or RBAC Administrator. Azure enforces the condition on the role, not on where it is assigned, so pull-request plan review and the role-change alert cover scope.
+  - `id-platform`: Contributor and Resource Policy Contributor on the subscription (Contributor alone cannot write policy assignments), Storage Blob Data Contributor on the state container, plus Role Based Access Control (RBAC) Administrator **with a condition** limiting the roles it may assign to an allow-list: reader roles, Storage Blob Data roles, and Contributor (decision 6). Never Owner, User Access Administrator or RBAC Administrator. Azure enforces the condition on the role, not on where it is assigned, so the plan job on `main` and the role-change alert cover scope.
   - A break-glass Owner account stays outside Terraform.
   - `id-workload-<lab>`: created per lab by vending (layer 2), not here.
 
 **1. Platform landing zone (`rg-platform-zeon01`, applied by the platform pipeline)**
 - Management: Log Analytics workspace, subscription activity-log diagnostic setting, an activity-log alert on role-assignment and policy-assignment writes, subscription budget and the email action group (the current `platform-baseline` module moves here).
-- Governance: Azure Policy assignments at subscription scope: allowed regions, required tags (owner, lab, lifetime), audit public network access on storage and Key Vault, excluding the bootstrap and platform groups so a finding means something (audit only: a subscription-wide deny would break plain labs and the state account). No deployIfNotExists policy: vending already creates each lab's diagnostic setting, and the policy would need its own remediation identity.
+- Governance: Azure Policy assignments at subscription scope: allowed regions, required tags (owner, project, expires-on), audit public network access on storage and Key Vault. Missing tags are denied on lab groups; other findings are audit only (decision 25). The audit rules exclude the bootstrap and platform groups, so a finding means something. No deployIfNotExists policy: vending already creates each lab's diagnostic setting, and the policy would need its own remediation identity.
 - Security: Microsoft Defender for Cloud free tier on. Key Vault deferred until a lab needs a secret (pipelines use OIDC, so stage 1 has none).
 - Connectivity (hub) is a **switch, off by default**: hub virtual network, Azure Bastion, Azure Firewall with policy attached (Source Lab finding 1), user-defined routes from spokes to the firewall. Turned on only for the networking stage, because Azure Firewall Standard is about $900 a month if left running.
 
@@ -30,8 +30,9 @@ Input: lab name, owner, budget amount, needs_network (yes/no). Output for each l
 - Resource group `rg-<lab>-zeon01` with tags. If the lab lists an alert action group in the vending file (Cost Dashboard: `ag-cost-logic`), the platform budget notifies it too: the subscription budget is the guardrail, the lab's receiver is the product feature.
 - Workload runtime identity `uami-<lab>` (user-assigned managed identity, UAMI), created by the platform so its id is known up front. The lab's resources attach it; no two-pass apply.
 - Workload pipeline identity `id-workload-<lab>`: a user-assigned identity with a GitHub federated credential for the lab repo (no app registration, so no directory role is needed); Storage Blob Data Contributor on its own state key (OIDC to the lab's repo): Contributor on its group only, Storage Blob Data Contributor on its own state key's container, read on the platform outputs.
+- Lab plan identity `id-plan-<lab>`: the lab's read-only plan identity (decision 15).
 - Any **subscription-scope** roles a lab needs (Cost Management Reader for the Cost Dashboard) are granted **by the platform** to `uami-<lab>`, from a request in the vending file, each with its own scope: Log Analytics Data Reader on the workspace, Cost Management Reader on the subscription. Workloads never grant access.
-- Optional spoke virtual network peered to the hub, only if the hub is switched on.
+- Optional spoke virtual network (needs_network): its own /24 from one shared /16, deny-by-default network security group, no public IPs; peered to the hub only once the hub is switched on (decision 12).
 - Default diagnostic setting to the platform workspace.
 
 **3. Workloads (each existing lab)**
@@ -39,19 +40,21 @@ Each lab repo keeps only its own resources and reads platform outputs. Cost Dash
 
 ## Delivery
 
-- Platform repo: `azure-landing-zone-pipeline` (this repo). Platform pipeline: GitHub Actions: plan on pull request, apply on merge with a manual approval.
+- Platform repo: `azure-landing-zone-pipeline` (this repo). Platform pipeline: GitHub Actions. Pull requests run format, validate and lint with no Azure sign-in. After merge, a plan job on `main`, approval, then apply.
 - Lab repos: the shared plan/apply workflow from Project 7, using that lab's own identity.
-- Checks in every plan: formatting, validation, a policy-as-code scan (Checkov), and a cost estimate line.
+- Checks: today, format, validate and TFLint (`scripts/check.sh`). Trivy comes with the workflows. Infracost later.
 - Verify scripts per the VERIFY standard: one per apply, a verify-all, a teardown check.
 
 ## Cost and teardown
 
-Default cost when idle: budget, workspace (pay per GB), Key Vault, policy and identities are near-zero. The firewall is the only large cost and is off by default. Session order: apply platform, apply lab, record, destroy lab, destroy platform (keep bootstrap).
+Default cost when idle: budget, workspace (pay per GB), Key Vault, policy and identities are near-zero. The firewall is the only large cost and is off by default. Session order: apply lab, record, destroy lab. Platform and bootstrap stay up (decision 7).
 
 ## Carried over from earlier decisions (still valid)
 
 - ADR-0001: regulated financial-workload framing, hub-and-spoke, no compliance claims.
 - Source Lab Review findings 1-8 apply to the hub stage.
+
+ADR-0001, and the crosscheck/ and work-orchestration/briefs files cited below, are working notes kept outside this repository.
 
 ## Decisions (10 Dec 2026, Zeon)
 
@@ -61,8 +64,44 @@ Default cost when idle: budget, workspace (pay per GB), Key Vault, policy and id
 4. **Lab identity: vended UAMI.** Platform creates `uami-<lab>` and grants its subscription-scope roles from the vending file.
 5. **Cost Dashboard: finish today's rebuild, capped at 1-2 hours,** verify, tear down, then migrate it as the first lab vended on the landing zone.
 6. **Lab grant: Contributor joins id-platform's allow-list,** so vending is fully automated. Risk accepted: the platform could grant Contributor anywhere in the subscription; watched by plan review and the role-change alert.
+7. **Platform lifetime: platform stays up; only labs are torn down** (Zeon, 10 Dec 2026, 5:20 PM ET; revised from "destroy each session" at 5:00 PM after DeepSeek's challenge in the three-way check). Bootstrap and platform persist (near-zero cost: workspace pay-per-GB, budget, policy, alerts); every lab is destroyed at session end. Avoids recreating role and policy assignments each session and keeps the log history. Hub stays off by default.
+
+8. **Lab teardown: terraform destroy first, expires-on sweep as backstop** (5:25 PM ET). Destroy runs as id-platform so subscription-level pieces and state stay consistent; the sweep only catches leftovers.
+9. **Nightly job: scheduled GitHub Actions workflow in this repo** (OIDC), running lab destroys, the sweep and a leftover check that opens a GitHub issue. The laptop envctl check stays as a second net (GitHub cron is best effort and pauses after 60 days without repo activity).
+10. **Repos: this landing zone repo plus one labs repo** (one folder and one federated identity per lab, one pipeline that loops over lab folders).
+
+11. **State: keep the existing shared state account as layer 0** (Zeon, 10 Dec 2026, 11:37 PM ET; three-way check, all picked it: crosscheck/2026-12-10-lz-state-crosscheck.md). `sttfstatezeon01` was built on 26 Oct from cloud-projects `pipeline-foundation` and is separate from Lab 7's own state account. Its state stays where it is (no import or state mv: a root should not own the backend it initializes from). Its code is copied into this repo as `layer0/`, marked "applied once by hand, do not re-apply blindly", with a pointer to the source. Add the missing safeguards: CanNotDelete lock on `rg-tfstate-zeon01`, blob versioning and soft delete, no `expires-on` tag and on the sweep's never-touch list. Risk accepted: drift, because nothing runs it automatically. Mitigated by the label, a verify check of the lock, versioning and shared-key settings, and fixes being planned changes.
+
+12. **Network: a per-lab spoke virtual network from the vending module, unpeered while the hub is off** (Zeon, 10 Dec 2026, 11:45 PM ET; Claude, Gemini and DeepSeek all picked this). Vending creates the virtual network only when a lab sets `needs_network = true`, inside `rg-<lab>-zeon01`, so it is destroyed with the lab. Each lab gets its own /24 from one shared /16, assigned by the module (not hard-coded by the lab), so ranges never overlap when the hub arrives. Network security groups deny by default; no public IPs. The module takes an optional `hub_vnet_id`: turning the hub on later only adds peering. Spot VM checks run through `az vm run-command invoke` from the verify script (free, no inbound ports); Bastion Developer only if a live shell is ever wanted. Rejected: one shared labs network kept by the platform (shared state, orphan subnets) and a minimal hub now (exists only to make the diagram true).
+
+13. **Separate plan and apply identities for the platform** (Zeon, 12 Dec 2026). Pull requests sign in as a new `id-platform-plan`: Reader on the subscription and Storage Blob Data Reader on the state container, planning with `-lock=false`. `id-platform` keeps the write roles and loses its pull-request credential, so it can be used only from the `platform-apply` environment after approval. Why: a same-repo pull request can edit its own workflow file, so the identity it can reach must not be able to write. Not yet tested: whether a read-only identity can complete the plan (check after the first apply). The lab pipeline identities had the same pattern; decision 15 settles it.
+
+14. **Lab state gets its own home** (Zeon, 12 Dec 2026). A new resource group and storage account for lab state, not locked, with one blob container per lab. A lab identity gets Blob Data access to its own container only. Platform state stays in `rg-tfstate-zeon01` with its CanNotDelete lock. Why: a shared container let any lab overwrite any state, and the lock would block deleting a lab's role assignment at teardown. Revises the state-key wording in Layer 2; decision 11 still holds for platform state. Names: `rg-labstate-zeon01`, `stlabstatezeon01`. Same safeguards as layer 0 except the lock: Entra ID only, shared key off, versioning, soft delete, never-touch list.
+
+15. **Lab plans wait for approval, in every lab** (Zeon, 12 Dec 2026; three-way check in crosscheck/2026-12-12-lz-lab-plan-identity-crosscheck.md). Pull requests get format and validity checks with no Azure sign-in. A plan runs only from that lab's `lab-plan-<lab>` GitHub environment, with Zeon as required reviewer ("prevent self-review" off), signing in as a read-only identity for that lab. Lab identities have no general pull-request credential. Applies use a separate `lab-apply-<lab>` environment. Only the Cost Dashboard gets the extra callback-URL permission, on its one Logic App. All three reviewers agreed that per-lab identities alone isolate nothing in one repository.
+
+Zeon approved picture v4 (docs/design/architecture-v4.png) and the names `rg-labstate-zeon01`, `stlabstatezeon01` and `id-plan-<lab>` on 12 Dec 2026.
+
+### Agreed in the three-way check (10 Dec 2026, 5:15 PM ET; brief: work-orchestration/briefs/2026-12-10-lz-pipeline-standards.md)
+- Tags: one `expires-on` date tag (set as a variable, not `timestamp()`) replaces `lifetime` and `created`; `owner` and `project` stay. Azure Policy denies vended `rg-*` groups missing required tags; no tag-inheritance policy.
+- Sweep safety: CanNotDelete locks on bootstrap and platform groups, a hard-coded never-touch list, blob versioning and soft delete on state; unique name suffixes and a purge step for soft-deleted Key Vault and backup vault names; delete a lab's state key with the lab.
+- Pipeline: plan on pull request for review, then re-plan on main and apply behind a GitHub environment approval with a concurrency lock (no plan files uploaded on the public repo). Checks: fmt, validate, TFLint, Trivy, GitHub secret scanning with push protection, committed lock file and pinned versions, actions pinned to full commit SHAs, Dependabot. No drift detection. Infracost and terraform test on shared modules later.
+- Open source: stay on Terraform, keep code OpenTofu-compatible, add a LICENSE.
+- AI agent (later, after the template is used for about three labs): one GitHub Agentic Workflows job that posts an advisory plain-English risk summary on pull requests from a sanitized plan (addresses, actions, counts only), comment-only, never a required check, no Azure credentials. Nightly report stays deterministic; READMEs use terraform-docs plus a template.
+- Order: vending module and one golden lab built and torn down twice, then teardown automation, then the pipeline, then guardrails and scanners, AI last.
 
 ## Still open
-- Keep the platform layer running between sessions (DeepSeek: near-zero idle cost) or destroy it each session (standing no-lingering-resources rule).
-- Lifetime-tag nightly teardown, and a per-stage definition of done (diagram, ADRs, runbook, cost and teardown evidence).
-- Stage numbering: the README's stages 0-3 (Bicep, Azure DevOps, hub first) need rewriting to match these decisions.
+- Per-stage definition of done (diagram, ADRs, runbook, cost and teardown evidence).
+
+16. **Nightly teardown has its own identity and a custom role** (Zeon, 12 Dec 2026; three-way check in crosscheck/2026-12-12-lz-nightly-teardown-crosscheck.md). `id-teardown` signs in only from the `lab-teardown` GitHub environment (`main` only, no reviewer). Its custom role on each lab group is read and delete, without deleting the group or changing access; writes are added only if a destroy test shows they are needed. It reaches lab state containers only. It removes what a lab deployed and leaves the vended group and identities. A failed run opens a GitHub issue; manual rerun, the laptop check and the budget alert are backups. Revises decision 8 (destroy no longer runs as `id-platform`). The role definition is created once from the laptop. Not tested: whether `terraform destroy` completes with this role. A tag sweep by this identity cannot delete whole groups.
+
+17. **Lab state containers stay deletable** (Zeon, 12 Dec 2026). Removing a lab also removes its container. The lab state storage account and the layer 0 state container are protected with `prevent_destroy`.
+18. **Apply in four stages, one small pull request each** (Zeon, 12 Dec 2026; cross-check in crosscheck/2026-12-12-lz-staged-apply-crosscheck.md). (1) By hand with remote state: platform group, lab state storage, pipeline identities and role assignments, teardown role. (2) Pipeline: logs, diagnostic setting, budget, alerts, Defender free. (3) Pipeline: audit policies. (4) One test lab and the teardown test, then the delete lock by hand.
+19. **The pipeline may give or remove roles only for app identities** (Zeon, 12 Dec 2026). The role-administrator condition now requires the principal type ServicePrincipal as well as an allow-listed role. It does not limit which app identity.
+20. **The landing zone has its own state container** (Zeon, 12 Dec 2026; Gemini and DeepSeek agreed). `tfstate-landingzone` in `sttfstatezeon01`, created by hand with `az`, not yet in layer 0 code. A real boundary for `id-platform-plan`. For `id-platform`, which holds subscription Contributor, it prevents accidents only.
+21. **`id-platform` has no standing access to lab state blobs** (Zeon, 12 Dec 2026; Claude, Gemini and DeepSeek agreed). The Storage Blob Data Contributor grant on `stlabstatezeon01` is removed. It lowers standing access but is not a hard boundary: `id-platform` can still grant itself the role.
+22. **`id-platform-plan` cannot read platform state** (Zeon, 14 Dec 2026; Claude and Gemini said keep, DeepSeek said remove). The Storage Blob Data Reader grant on `tfstate-landingzone` is removed, so a pull request that edits its workflow cannot read the state file. It keeps Reader on the subscription. Cost: a pull request cannot plan against the real state. Revises decision 13. Open for stage 2: what the pull request check runs, and where the real plan is read before approval.
+23. **Cost Dashboard uses the landing zone's budget and log workspace** (Zeon, 14 Dec 2026, not cross-checked). It stays its own lab and does not create its own copies once it is vended. It keeps its Logic App, trigger and action group. Nothing has been moved yet.
+24. **Pull requests never sign in to Azure; the real plan runs on `main` before approval** (Zeon, 14 Dec 2026; Claude, Gemini and DeepSeek agreed). The pull request check is format, validate and lint only. After merge, a plan job on `main` shows the changes, Zeon reads them and approves, then the apply job runs. `id-platform-plan` is kept: it trusts `main` only, not pull requests, and gets Storage Blob Data Reader on `tfstate-landingzone` back. The repo is public, so the plan job prints only resource addresses and actions, and the plan file is never uploaded. So the apply plans again, and could differ from what was read if something changed in between. Revises decisions 13 and 22. Applied 14 Dec 2026. Not yet tested: whether the plan job completes with this identity.
+25. **Missing tags are denied on lab groups; other policy findings are audit only** (Zeon, 14 Dec 2026; Claude, Gemini and DeepSeek agreed). A custom Azure Policy at subscription scope denies a lab resource group (`rg-<lab>-zeon01`) without owner, project and expires-on tags, with a name condition that excludes the platform, tfstate and labstate groups. Regions and public network access stay audit only. Built in stage 3.
+26. **GitHub is protected before any workflow exists** (Zeon, 14 Dec 2026; Claude, Gemini and DeepSeek agreed). Ruleset on `main`: pull request required with no approvals, no force-push, no deletion. Environment `platform-apply`: Zeon reviews, self-review allowed, `main` only. Environment `lab-teardown`: `main` only, no reviewer. Workflow token read-only. A status check is added to the ruleset once the pull request workflow exists. The delete lock stays in stage 4 because it would also block removing role assignments inside that group while permissions still change.

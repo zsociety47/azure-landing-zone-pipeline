@@ -1,8 +1,0 @@
----
-description: Standard for video scripts and LinkedIn posts in every project
-alwaysApply: true
----
-Before writing or editing a video script, an intro, an outro, or a LinkedIn draft, read `cloud-projects/standards/COMMUNICATION-STANDARD.md` and follow it. Spell out every acronym on first use. Run its seven-question test before calling a draft done.
-
-## Script header
-Every video script starts with one bold line under the title naming its flow: "FLOW A: live build on camera" or "FLOW B: walkthrough". Keep the Setup checkbox in sync.
