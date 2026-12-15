@@ -8,6 +8,13 @@ resource "azurerm_resource_group" "lab_state" {
   tags     = local.tags
 }
 
+# Accepted risk (decision 39, 15 Dec 2026): no network rules, so the network
+# default is Allow. Callers are GitHub-hosted runners and a laptop, and their
+# addresses change, so an address allow-list would break lab runs. Access still
+# needs Microsoft Entra sign-in and an Azure role: shared keys are off, public
+# blob access is off, TLS 1.2 minimum, no local users. Review when the
+# networking stage starts. Scoped to this one resource, not the whole repo.
+#trivy:ignore:AVD-AZU-0012
 resource "azurerm_storage_account" "lab_state" {
   name                     = var.lab_state_storage_account_name
   resource_group_name      = azurerm_resource_group.lab_state.name

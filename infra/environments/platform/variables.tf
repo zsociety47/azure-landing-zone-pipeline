@@ -48,6 +48,12 @@ variable "state_container_name" {
   default     = "tfstate-landingzone"
 }
 
+variable "management_state_container_name" {
+  description = "State container for the management root. id-platform can write it. id-platform-plan can read it. Applied with this root, by hand."
+  type        = string
+  default     = "tfstate-management"
+}
+
 variable "lab_state_resource_group_name" {
   description = "Group for lab Terraform state. Separate from the locked platform state group."
   type        = string

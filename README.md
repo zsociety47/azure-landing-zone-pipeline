@@ -22,7 +22,7 @@ Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-
 | Stage | What | Status |
 |---|---|---|
 | 1 | By hand: platform group, lab state storage, identities, roles, teardown role | applied |
-| 2 | Pipeline: logs, diagnostic setting, budget, alerts, Defender free tier | not started |
+| 2 | Pipeline, GitHub Actions on main: management folder (log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget) | not started |
 | 3 | Audit policies and the tag deny | not started |
 | 4 | One test lab, teardown test, delete lock | not started |
 
@@ -35,7 +35,8 @@ Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to
 - `layer0/` (added later) copy of the shared state account, applied once by hand. The pipeline does not apply it.
 - `infra/modules/vending/` (added later) one lab: resource group, identities, optional spoke
 - `infra/environments/platform/` platform root. The labs map is empty until a lab is vended.
-- `.github/workflows/` (not written yet): format, validate and lint on pull request with no Azure sign-in; after merge, plan, approval, then apply; nightly lab teardown (off until enabled)
+- `infra/environments/management/` stage 2: log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget, run by GitHub Actions on main
+- `.github/workflows/` `pr-checks.yml` (format, validate, lint and Trivy on pull request, no Azure sign-in) and `management.yml` (after merge: plan, approval, then apply). The nightly lab teardown is not written yet (off until enabled).
 - `scripts/` one verify script per apply, a verify-all, and a teardown check
 - `docs/` design record, decision records, architecture pictures
 
