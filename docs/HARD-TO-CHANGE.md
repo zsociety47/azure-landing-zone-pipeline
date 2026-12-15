@@ -18,14 +18,15 @@ Azure does not let you rename these. A change means delete and rebuild.
 | Records for | Account / container | File |
 |---|---|---|
 | Platform | `sttfstatezeon01` / `tfstate-landingzone` | `landing-zone-platform.tfstate` |
+| Management | `sttfstatezeon01` / `tfstate-management` | `landing-zone-management.tfstate` |
 | Each lab | `stlabstatezeon01` / `lab-<name>` | set by the lab |
 
 ## Who can do what, and where
 | Identity | Signs in from (GitHub) | Can do | Where |
 |---|---|---|---|
 | `id-platform` | `platform-apply` environment | Contributor, Resource Policy Contributor, limited role granting | subscription |
-| | | write state | `tfstate-landingzone` |
-| `id-platform-plan` | plan job on `main` | read only | subscription, platform state container |
+| | | write state | `tfstate-landingzone`, `tfstate-management` |
+| `id-platform-plan` | plan job on `main` | read only | subscription, platform state container, `tfstate-management` |
 | `id-teardown` | `lab-teardown` environment | read and delete (custom role) | each lab group, given in stage 4 |
 | `id-workload-<lab>`, `id-plan-<lab>` | `lab-apply-<lab>`, `lab-plan-<lab>` | apply, plan | that lab, stage 4 |
 

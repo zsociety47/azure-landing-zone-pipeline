@@ -1,0 +1,43 @@
+# Names and tags match the platform root. The email has no default:
+# the pipeline passes it from the ALERT_EMAIL secret.
+
+variable "owner" {
+  description = "Owner tag. This proof uses zeon."
+  type        = string
+  default     = "zeon"
+}
+
+variable "project" {
+  description = "Project tag. Matches this repository folder."
+  type        = string
+  default     = "azure-landing-zone-pipeline"
+}
+
+variable "name_suffix" {
+  description = "Owner and number on top-level names. A later operator replaces zeon01 only."
+  type        = string
+  default     = "zeon01"
+}
+
+variable "resource_group_name" {
+  description = "Existing platform resource group. This root reads it and does not create it."
+  type        = string
+  default     = "rg-platform-zeon01"
+}
+
+variable "alert_email" {
+  description = "Email receiver for the action group and the budget alerts. Set from the GitHub secret ALERT_EMAIL."
+  type        = string
+  sensitive   = true
+}
+
+variable "budget_start_date" {
+  description = "Start of the monthly budget. First day of a month, UTC midnight. Later plans ignore this."
+  type        = string
+  default     = "2026-12-01T00:00:00Z"
+
+  validation {
+    condition     = can(regex("^\\d{4}-\\d{2}-01T00:00:00Z$", var.budget_start_date))
+    error_message = "Use the first day of a month at UTC midnight, for example 2026-12-01T00:00:00Z."
+  }
+}
