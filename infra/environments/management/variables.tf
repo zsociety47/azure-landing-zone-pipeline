@@ -41,3 +41,14 @@ variable "budget_start_date" {
     error_message = "Use the first day of a month at UTC midnight, for example 2026-12-01T00:00:00Z."
   }
 }
+
+variable "tag_policy_effect" {
+  description = "Effect for the lab resource group tag rule. Audit until a later pull request sets Deny. The other policies stay Audit."
+  type        = string
+  default     = "Audit"
+
+  validation {
+    condition     = contains(["Audit", "Deny", "Disabled"], var.tag_policy_effect)
+    error_message = "Use Audit, Deny, or Disabled."
+  }
+}

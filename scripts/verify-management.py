@@ -35,6 +35,41 @@ BUDGETS_URL = ("https://management.azure.com/subscriptions/{subscriptionId}"
                "/providers/Microsoft.Consumption/budgets?api-version=2023-11-01")
 # Azure reports these two as Standard on every check, but they are not paid plans.
 NO_CHARGE_PLANS = {"discovery", "foundationalcspm"}
+# The flip pull request sets this to Deny in the same change as tag_policy_effect.
+TAG_EFFECT = "Audit"
+EXCLUDED_GROUPS = (
+    f"rg-platform-{SUFFIX}",
+    f"rg-tfstate-{SUFFIX}",
+    f"rg-labstate-{SUFFIX}",
+)
+STATIC_ACCOUNT = f"ststaticwebpoc{SUFFIX}"
+POLICY_ASSIGNMENTS = (
+    {
+        "name": f"audit-locations-{SUFFIX}",
+        "definition": "e56962a6-4747-49cd-b67b-bf8b01975c4c",
+        "effect": "Audit",
+        "excluded": EXCLUDED_GROUPS,
+        "regions": ("eastus",),
+    },
+    {
+        "name": f"audit-storage-public-{SUFFIX}",
+        "definition": "b2982f36-99f2-4db5-8eff-283140c09693",
+        "effect": "Audit",
+        "excluded": EXCLUDED_GROUPS + (STATIC_ACCOUNT,),
+    },
+    {
+        "name": f"audit-keyvault-public-{SUFFIX}",
+        "definition": "405c5871-3e91-4644-8a63-58e19d68ff5b",
+        "effect": "Audit",
+        "excluded": EXCLUDED_GROUPS,
+    },
+    {
+        "name": f"audit-lab-tags-{SUFFIX}",
+        "definition": f"lab-tags-{SUFFIX}",
+        "effect": TAG_EFFECT,
+        "excluded": (),
+    },
+)
 
 failed = False
 
@@ -265,6 +300,67 @@ def paid_plans(plans):
     return sorted(names)
 
 
+def parameter(assignment, name):
+    params = field(assignment, "parameters") or {}
+    if not isinstance(params, dict):
+        return None
+    raw = params.get(name)
+    if isinstance(raw, dict) and "value" in raw:
+        return raw["value"]
+    return raw
+
+
+def exclusion_names(assignment):
+    """Resource names only. Full ids stay out of the printed line."""
+    raw = field(assignment, "notScopes", "not_scopes")
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        return None
+    names = []
+    for item in raw:
+        if not isinstance(item, str) or not item:
+            return None
+        names.append(resource_name(item))
+    return sorted(names)
+
+
+def at_subscription(assignment):
+    ident = assignment.get("id") if isinstance(assignment.get("id"), str) else ""
+    scope = field(assignment, "scope") or ""
+    if "/providers/Microsoft.Authorization/policyAssignments/" not in ident:
+        return False
+    if "/resourceGroups/" in ident or "/resourceGroups/" in str(scope):
+        return False
+    return True
+
+
+def assignment_problem(assignment, expect):
+    if assignment is None:
+        return "missing"
+    problems = []
+    if not at_subscription(assignment):
+        problems.append("not at subscription scope")
+    effect = parameter(assignment, "effect")
+    if effect != expect["effect"]:
+        problems.append(f"effect {effect}")
+    found = exclusion_names(assignment)
+    expected = sorted(expect["excluded"])
+    if found is None:
+        problems.append("exclusions unreadable")
+    elif found != expected:
+        problems.append("exclusions " + (", ".join(found) or "none"))
+    definition = resource_name(field(assignment, "policyDefinitionId", "policy_definition_id") or "")
+    if definition != expect["definition"]:
+        problems.append("definition differs")
+    if "regions" in expect:
+        regions = parameter(assignment, "listOfAllowedLocations")
+        found_regions = list(regions) if isinstance(regions, list) else None
+        if found_regions is None or sorted(found_regions) != sorted(expect["regions"]):
+            problems.append("regions " + (", ".join(found_regions) if found_regions else "none"))
+    return ", ".join(problems)
+
+
 def activity_count(result):
     """Row count from a summarize query. None when the query did not run."""
     if result is None:
@@ -368,5 +464,27 @@ else:
     activity_found = "0 rows"
     activity_ok = count > 0
 check(7, f"AzureActivity has rows in {WORKSPACE}", activity_ok, activity_found)
+
+listed = as_list(az("policy", "assignment", "list"))
+by_name = {}
+if listed is not None:
+    for item in listed:
+        if isinstance(item, dict) and item.get("name"):
+            by_name[item["name"]] = item
+for number, expect in enumerate(POLICY_ASSIGNMENTS, start=8):
+    if listed is None:
+        problem = "unreadable"
+    else:
+        problem = assignment_problem(by_name.get(expect["name"]), expect)
+    effect = expect["effect"]
+    if expect["excluded"]:
+        tail = "excludes " + ", ".join(expect["excluded"])
+    else:
+        tail = "excludes nothing"
+    if "regions" in expect:
+        label = f"{expect['name']} is {effect} for {', '.join(expect['regions'])} at subscription scope and {tail}"
+    else:
+        label = f"{expect['name']} is {effect} at subscription scope and {tail}"
+    check(number, label, problem == "", problem)
 
 sys.exit(1 if failed else 0)

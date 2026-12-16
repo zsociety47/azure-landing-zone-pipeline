@@ -16,4 +16,11 @@ echo "== lint"
 tflint --init --config "$PWD/.tflint.hcl" >/dev/null
 tflint --recursive --config "$PWD/.tflint.hcl"
 
+echo "== python"
+python3 -c '
+import pathlib, sys
+for name in sys.argv[1:]:
+    compile(pathlib.Path(name).read_text(), name, "exec")
+' scripts/terraform-public.py scripts/verify-management.py scripts/verify-platform.py scripts/test-tag-policy.py
+
 echo "All checks passed."
