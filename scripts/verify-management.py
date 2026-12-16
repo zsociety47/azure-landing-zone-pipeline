@@ -30,6 +30,11 @@ ALERT_OPERATIONS = (
     "Microsoft.Authorization/locks/delete",
 )
 BUDGET_THRESHOLDS = (25, 50, 80, 100)
+# az consumption budget list uses an API version that leaves out thresholdType.
+BUDGETS_URL = ("https://management.azure.com/subscriptions/{subscriptionId}"
+               "/providers/Microsoft.Consumption/budgets?api-version=2023-11-01")
+# Azure reports these two as Standard on every check, but they are not paid plans.
+NO_CHARGE_PLANS = {"discovery", "foundationalcspm"}
 
 failed = False
 
@@ -254,6 +259,8 @@ def paid_plans(plans):
     for plan in plans:
         if pricing_tier(plan).lower() == "free":
             continue
+        if str(plan.get("name") or "").lower() in NO_CHARGE_PLANS:
+            continue
         names.append(plan.get("name") or resource_name(plan.get("id") or "") or "unknown")
     return sorted(names)
 
@@ -335,7 +342,7 @@ alert_problem = alert_found(alerts)
 check(4, "activity log alerts watch roleAssignments/write, policyAssignments/write, policyAssignments/delete and locks/delete",
       alert_problem == "", alert_problem)
 
-budgets = as_list(az("consumption", "budget", "list"))
+budgets = as_list(az("rest", "--method", "get", "--url", BUDGETS_URL))
 budget_problem = budget_found(budgets)
 check(5, f"{BUDGET} is 25 a month with actual spend alerts at 25, 50, 80 and 100 percent",
       budget_problem == "", budget_problem)
