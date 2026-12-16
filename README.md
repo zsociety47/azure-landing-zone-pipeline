@@ -13,7 +13,7 @@ Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-
 | Layer | What it holds | Lifetime |
 |---|---|---|
 | 0 Bootstrap | Terraform state storage (Entra ID sign-in only, delete lock added in stage 4), platform pipeline identity with limited role-granting rights | Kept between sessions, near-zero cost |
-| 1 Platform | Read-only plan identity, nightly teardown identity, lab state account, Log Analytics workspace, activity-log export and role/policy change alert, subscription budget and email alerts, Azure Policy (missing tags denied on lab groups, the rest audit only), Microsoft Defender for Cloud free tier | Applied first, destroyed last |
+| 1 Platform | Read-only plan identity, nightly teardown identity, lab state account, Log Analytics workspace, activity-log export and role/policy change alert, subscription budget and email alerts, Azure Policy (region, public network access, lab-group tags; Audit first), Microsoft Defender for Cloud free tier | Applied first, destroyed last |
 | 2 Vending | Per lab: resource group, runtime, plan and apply managed identities (plan and apply wait for approval), its own state container, read roles the lab requests, budget link to the lab's alert receiver | One module call per lab |
 | 3 Workloads | Each lab repo's own resources (first: Cost Dashboard) | Applied, recorded, destroyed per session |
 
@@ -22,11 +22,15 @@ Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-
 | Stage | What | Status |
 |---|---|---|
 | 1 | By hand: platform group, lab state storage, identities, roles, teardown role | applied |
-| 2 | Pipeline, GitHub Actions on main: management folder (log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget) | not started |
-| 3 | Audit policies and the tag deny | not started |
+| 2 | Pipeline, GitHub Actions on main: management folder (log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget) | applied and verified |
+| 3 | Audit policies (region, public network access, lab-group tags) | written, not applied |
 | 4 | One test lab, teardown test, delete lock | not started |
 
 After these come the connectivity hub, operations, and a Bicep port, none started.
+
+## Stage 3
+
+Audit policies live in the management root and apply through the same pipeline. Four subscription assignments ship with effect Audit: East US (`eastus`), storage public network access, Key Vault public network access, and required tags (`owner`, `project`, `expires-on`) on lab groups named `rg-*-zeon01`. The tag effect stays Audit until a later pull request changes one variable. Deny is not in this change. Steps: [docs/runbook-stage-3.md](docs/runbook-stage-3.md). The hand-run tag test is `scripts/test-tag-policy.py` (not part of the pull request checks).
 
 Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to keep one workflow across every lab.
 
@@ -35,7 +39,7 @@ Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to
 - `layer0/` (added later) copy of the shared state account, applied once by hand. The pipeline does not apply it.
 - `infra/modules/vending/` (added later) one lab: resource group, identities, optional spoke
 - `infra/environments/platform/` platform root. The labs map is empty until a lab is vended.
-- `infra/environments/management/` stage 2: log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget, run by GitHub Actions on main
+- `infra/environments/management/` stage 2 and the stage 3 audit policies: log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget, run by GitHub Actions on main
 - `.github/workflows/` `pr-checks.yml` (format, validate, lint and Trivy on pull request, no Azure sign-in) and `management.yml` (after merge: plan, approval, then apply). The nightly lab teardown is not written yet (off until enabled).
 - `scripts/` one verify script per apply, a verify-all, and a teardown check
 - `docs/` design record, decision records, architecture pictures

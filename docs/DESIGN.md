@@ -119,3 +119,12 @@ Zeon approved picture v4 (docs/design/architecture-v4.png) and the names `rg-lab
 37. **Delete alerts for policy assignments and locks; none for role assignments yet** (Zeon, 15 Dec 2026). Every lab teardown deletes role assignments and would email each time. Revisit once lab teardown is automated.
 38. **No forecast budget alert yet** (Zeon, 15 Dec 2026; Claude, Gemini and DeepSeek agreed it will not fire at near-zero spend). The fifth budget slot stays free. It comes back with the networking stage, or through the new Cost Dashboard.
 39. **Lab state storage account has no network rules; Trivy rule AVD-AZU-0012 is ignored on that one resource** (Zeon, 15 Dec 2026; Claude, Gemini and DeepSeek agreed: crosscheck/2026-12-15-lz-trivy-azu0012-crosscheck.md). Callers are GitHub runners and a laptop with changing addresses, so an allow-list would break lab runs. Access needs Entra sign-in and a role; shared keys, public blob access and local users are off. Review when the networking stage starts. Diagnostic logs on the account are a later addition.
+
+### Stage 3 decisions (Zeon, 16 Dec 2026; Claude, Gemini and DeepSeek agreed on each)
+
+40. The policies live in the existing management root and are applied through the same pipeline.
+41. The only allowed region is East US, audit only. The Cloud Shell storage account in South Central US is a known, expected finding.
+42. The tag rule ships as Audit. After a compliance scan and the test in decision 45, a second pull request switches it to Deny.
+43. `rg-staticweb-poc-zeon01` is permanent and is excluded by exact name from the tag rule. The future expiry sweep must skip it too.
+44. The storage public access audit excludes only the static website's storage account, in addition to the bootstrap and platform groups already excluded. The Cloud Shell account stays flagged as proof the audit is running.
+45. The tag rule is proven with a throwaway empty lab-named group: untagged is flagged under Audit, untagged is refused under Deny, fully tagged is allowed, and the static website group is not flagged. Test groups are deleted afterward.
