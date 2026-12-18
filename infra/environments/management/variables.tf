@@ -43,9 +43,9 @@ variable "budget_start_date" {
 }
 
 variable "tag_policy_effect" {
-  description = "Effect for the lab resource group tag rule. Audit until a later pull request sets Deny. The other policies stay Audit."
+  description = "Effect for the lab resource group tag rule. The other policies stay Audit."
   type        = string
-  default     = "Audit"
+  default     = "Deny"
 
   validation {
     condition     = contains(["Audit", "Deny", "Disabled"], var.tag_policy_effect)

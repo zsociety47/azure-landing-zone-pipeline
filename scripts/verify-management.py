@@ -35,8 +35,8 @@ BUDGETS_URL = ("https://management.azure.com/subscriptions/{subscriptionId}"
                "/providers/Microsoft.Consumption/budgets?api-version=2023-11-01")
 # Azure reports these two as Standard on every check, but they are not paid plans.
 NO_CHARGE_PLANS = {"discovery", "foundationalcspm"}
-# The flip pull request sets this to Deny in the same change as tag_policy_effect.
-TAG_EFFECT = "Audit"
+# Keep in step with the tag_policy_effect default in variables.tf.
+TAG_EFFECT = "Deny"
 EXCLUDED_GROUPS = (
     f"rg-platform-{SUFFIX}",
     f"rg-tfstate-{SUFFIX}",
