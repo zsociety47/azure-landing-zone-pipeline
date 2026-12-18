@@ -67,7 +67,7 @@ Merge that pull request only after this part's Audit test passed. Approve `platf
 
 ## 6. Test in Deny
 
-Changes Azure. The script creates one tagged group and deletes it. The untagged create must be refused.
+Changes Azure. Wait about 30 minutes after the apply first: Azure can take that long to start enforcing a changed effect. The script creates one tagged group and deletes it. The untagged create must be refused.
 
 ```
 python3 scripts/test-tag-policy.py --expect deny

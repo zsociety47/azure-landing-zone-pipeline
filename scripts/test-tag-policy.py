@@ -30,6 +30,7 @@ Do not print resource ids. Lines from Azure that would show one are redacted.
 """
 import json
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -143,6 +144,8 @@ def wait_for_noncompliant():
     while time.time() < deadline:
         if noncompliant(GROUP):
             return True
+        left = int((deadline - time.time()) // 60)
+        print(f"Waiting for Azure to evaluate {GROUP} (up to {left} more minutes) ...", flush=True)
         time.sleep(POLL_SECONDS)
     return False
 
@@ -221,15 +224,24 @@ def main():
         sys.exit(f"Refusing to start. {GROUP} already exists. Nothing was created.")
 
     code = 1
-    created = False
     try:
-        if expect == "audit":
-            code, created = audit()
-        else:
-            code, created = deny()
+        code, _ = audit() if expect == "audit" else deny()
+    except KeyboardInterrupt:
+        print("\nCancelled. Cleaning up before exiting.")
+        code = 130
     finally:
-        if created and not delete_group():
+        # The group did not exist when this run started, so if it exists now
+        # this run created it, even if we were interrupted mid-step.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        left_behind = group_exists()
+        if left_behind is None:
+            print(f"CLEANUP UNKNOWN. Could not check for {GROUP}. Look for it and delete it by hand.",
+                  file=sys.stderr)
             code = 1
+        elif left_behind:
+            print(f"Deleting {GROUP}. This takes a moment, leave it running.", flush=True)
+            if not delete_group():
+                code = 1
     sys.exit(code)
 
 

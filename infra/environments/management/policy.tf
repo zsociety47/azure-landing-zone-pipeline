@@ -146,7 +146,7 @@ resource "azurerm_policy_definition" "lab_tags" {
 resource "azurerm_subscription_policy_assignment" "lab_tags" {
   name                 = "audit-lab-tags-${var.name_suffix}"
   display_name         = "Lab resource groups require owner, project and expires-on"
-  description          = "Effect comes from tag_policy_effect. Audit until the flip pull request."
+  description          = "Effect comes from tag_policy_effect."
   subscription_id      = data.azurerm_subscription.current.id
   policy_definition_id = azurerm_policy_definition.lab_tags.id
   not_scopes           = []
