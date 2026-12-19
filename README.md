@@ -23,14 +23,14 @@ Design and decisions: [docs/DESIGN.md](docs/DESIGN.md), [ADR-0002](docs/adr/ADR-
 |---|---|---|
 | 1 | By hand: platform group, lab state storage, identities, roles, teardown role | applied |
 | 2 | Pipeline, GitHub Actions on main: management folder (log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget) | applied and verified |
-| 3 | Audit policies (region, public network access) and the lab-group tag rule | Audit applied and tested; tag rule switching to Deny |
+| 3 | Audit policies (region, public network access) and the lab-group tag rule | applied and verified; tag rule is Deny, the other three Audit |
 | 4 | One test lab, teardown test, delete lock | not started |
 
 After these come the connectivity hub, operations, and a Bicep port, none started.
 
 ## Stage 3
 
-Audit policies live in the management root and apply through the same pipeline. Four subscription assignments ship with effect Audit: East US (`eastus`), storage public network access, Key Vault public network access, and required tags (`owner`, `project`, `expires-on`) on lab groups named `rg-*-zeon01`. The tag rule ran as Audit first and was tested there; its effect is now set to Deny by one variable. The other three stay Audit. Steps: [docs/runbook-stage-3.md](docs/runbook-stage-3.md). The hand-run tag test is `scripts/test-tag-policy.py` (not part of the pull request checks).
+Audit policies live in the management root and apply through the same pipeline. Four subscription assignments ship with effect Audit: East US (`eastus`), storage public network access, Key Vault public network access, and required tags (`owner`, `project`, `expires-on`) on lab groups named `rg-*-zeon01`. The tag rule ran as Audit first and was tested there, then switched to Deny by one variable and tested again: an untagged lab group is refused, a fully tagged one is allowed. The other three stay Audit. Steps: [docs/runbook-stage-3.md](docs/runbook-stage-3.md). The hand-run tag test is `scripts/test-tag-policy.py` (not part of the pull request checks).
 
 Azure DevOps is a known alternative to GitHub Actions; GitHub Actions is used to keep one workflow across every lab.
 
