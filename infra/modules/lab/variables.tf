@@ -1,0 +1,94 @@
+# One module call is one lab. The labs root will pass these in.
+
+variable "name" {
+  description = "Short lab name. Lowercase letters and digits, 3 to 12 characters."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,12}$", var.name))
+    error_message = "name is lowercase letters and digits, 3 to 12 characters."
+  }
+}
+
+variable "expires_on" {
+  description = "Date the lab may be swept, YYYY-MM-DD. Type the date in the pull request. Do not use timestamp()."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", var.expires_on)) && can(formatdate("YYYY-MM-DD", "${var.expires_on}T00:00:00Z"))
+    error_message = "expires_on is a real date in the form YYYY-MM-DD."
+  }
+}
+
+variable "subscription_roles" {
+  description = "Roles for uami-<name> at subscription scope."
+  type        = set(string)
+  default     = []
+
+  # Azure's grant condition on id-labs is the real guard.
+  # This list must match grantable_role_names in infra/environments/platform/locals.tf.
+  validation {
+    condition = alltrue([
+      for role in var.subscription_roles : contains([
+        "Reader",
+        "Contributor",
+        "Storage Blob Data Reader",
+        "Storage Blob Data Contributor",
+        "Cost Management Reader",
+        "Log Analytics Reader",
+        "Log Analytics Data Reader",
+        "Monitoring Reader",
+      ], role)
+    ])
+    error_message = "Each subscription role must be on the allow-list that matches grantable_role_names."
+  }
+}
+
+variable "location" {
+  description = "Azure region for the lab resource group and its identities."
+  type        = string
+}
+
+variable "name_suffix" {
+  description = "Owner and number on the resource group name. This proof uses zeon01."
+  type        = string
+}
+
+variable "owner" {
+  description = "Owner tag."
+  type        = string
+}
+
+variable "project" {
+  description = "Project tag."
+  type        = string
+}
+
+variable "subscription_id" {
+  description = "Subscription id used as the scope for uami subscription roles. Do not print it."
+  type        = string
+  sensitive   = true
+}
+
+variable "github_repository_subject_prefix" {
+  description = "The repo:<owner>@<id>/<name>@<id> part of the GitHub OpenID Connect subject."
+  type        = string
+}
+
+variable "lab_state_storage_account_id" {
+  description = "Resource id of the lab state storage account. Do not print it."
+  type        = string
+  sensitive   = true
+}
+
+variable "teardown_principal_id" {
+  description = "Principal id of id-teardown. Do not print it."
+  type        = string
+  sensitive   = true
+}
+
+variable "teardown_role_definition_id" {
+  description = "Role definition id of the Lab Teardown custom role. Do not print it."
+  type        = string
+  sensitive   = true
+}

@@ -11,6 +11,11 @@ terraform -chdir=infra/environments/platform init -backend=false -input=false >/
 terraform -chdir=infra/environments/platform validate
 terraform -chdir=infra/environments/management init -backend=false -input=false >/dev/null
 terraform -chdir=infra/environments/management validate
+terraform -chdir=infra/modules/lab init -backend=false -input=false >/dev/null
+terraform -chdir=infra/modules/lab validate
+
+echo "== test"
+terraform -chdir=infra/modules/lab test
 
 echo "== lint"
 tflint --init --config "$PWD/.tflint.hcl" >/dev/null
