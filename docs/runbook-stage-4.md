@@ -75,11 +75,13 @@ python3 scripts/verify-platform.py
 
 Needs Zeon's yes.
 
+One-time bootstrap, before the first run: from the laptop, in `infra/environments/labs`, run `terraform init`. This writes an empty state blob into `tfstate-labs`. The plan job signs in as a reader and cannot create it. Done 20 Dec 2026.
+
 Merging the labs-root pull request starts the `labs` workflow, because it watches `infra/environments/labs/` and `infra/modules/lab/`. The lab list is empty on purpose. Read the plan job log. The address list must be empty. That is the proof that sign-in and `tfstate-labs` work with nothing created.
 
 Then reject the waiting apply job (Review deployments, Reject). Do not leave it waiting. Do not approve `labs-apply` on this first run.
 
-If init fails because the labs state blob does not exist yet, stop. The plan identity can read that container and cannot create the first blob.
+If init fails because the labs state blob does not exist yet, stop and do the one-time bootstrap above. The plan identity can read that container and cannot create the first blob.
 
 ## 3. A lab's first apply
 
