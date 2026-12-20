@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Reads the live Azure side of stage 1 (platform root) and prints PASS or FAIL.
+"""Reads the live Azure side of the platform root and prints PASS or FAIL.
+
+Stage 1 checks, plus the stage 4 labs container and id-labs.
 
 Needs: az signed in to the right subscription (az login).
 Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
@@ -17,15 +19,36 @@ LAB_ACCOUNT = f"stlabstate{SUFFIX}"
 STATE_RG = f"rg-tfstate-{SUFFIX}"
 STATE_ACCOUNT = f"sttfstate{SUFFIX}"
 STATE_CONTAINER = "tfstate-landingzone"
+MANAGEMENT_CONTAINER = "tfstate-management"
+LABS_CONTAINER = "tfstate-labs"
 REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
 TAGS = {"owner": "zeon", "project": "azure-landing-zone-pipeline"}
 GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Storage Blob Data Contributor", "Cost Management Reader",
              "Log Analytics Reader", "Log Analytics Data Reader", "Monitoring Reader"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
+LABS_VENDING_ROLE = f"Labs Vending ({SUFFIX})"
+LABS_VENDING_STATE_ROLE = f"Labs Vending State ({SUFFIX})"
 NOT_ACTIONS = {"Microsoft.Resources/subscriptions/resourceGroups/delete",
                "Microsoft.Authorization/*/delete", "Microsoft.Authorization/*/write",
                "Microsoft.ManagedIdentity/*/delete", "Microsoft.Consumption/budgets/delete"}
+LABS_VENDING_ACTIONS = {
+    "*/read",
+    "Microsoft.Resources/subscriptions/resourceGroups/read",
+    "Microsoft.Resources/subscriptions/resourceGroups/write",
+    "Microsoft.Resources/subscriptions/resourceGroups/delete",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/read",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/write",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/read",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/delete",
+}
+LABS_VENDING_STATE_ACTIONS = {
+    "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+}
 
 failed = False
 
@@ -50,6 +73,12 @@ if account is None:
 SUB = f"/subscriptions/{account['id']}"
 CONTAINER_ID = (f"{SUB}/resourceGroups/{STATE_RG}/providers/Microsoft.Storage/"
                 f"storageAccounts/{STATE_ACCOUNT}/blobServices/default/containers/{STATE_CONTAINER}")
+MANAGEMENT_CONTAINER_ID = (f"{SUB}/resourceGroups/{STATE_RG}/providers/Microsoft.Storage/"
+                           f"storageAccounts/{STATE_ACCOUNT}/blobServices/default/containers/{MANAGEMENT_CONTAINER}")
+LABS_CONTAINER_ID = (f"{SUB}/resourceGroups/{STATE_RG}/providers/Microsoft.Storage/"
+                     f"storageAccounts/{STATE_ACCOUNT}/blobServices/default/containers/{LABS_CONTAINER}")
+LAB_ACCOUNT_ID = (f"{SUB}/resourceGroups/{LAB_RG}/providers/Microsoft.Storage/"
+                  f"storageAccounts/{LAB_ACCOUNT}")
 
 for number, name in ((1, PLATFORM_RG), (2, LAB_RG)):
     group = az("group", "show", "-n", name) or {}
@@ -71,7 +100,8 @@ check(4, "lab state account: versioning on, 7-day soft delete",
 principals = {}
 for number, name, subject in ((5, "id-platform", f"{REPO}:environment:platform-apply"),
                               (6, "id-platform-plan", f"{REPO}:ref:refs/heads/main"),
-                              (7, "id-teardown", f"{REPO}:environment:lab-teardown")):
+                              (7, "id-teardown", f"{REPO}:environment:lab-teardown"),
+                              (14, "id-labs", f"{REPO}:environment:labs-apply")):
     identity = az("identity", "show", "-n", name, "-g", PLATFORM_RG) or {}
     principals[name] = identity.get("principalId")
     creds = az("identity", "federated-credential", "list",
@@ -92,7 +122,13 @@ assignments = az("role", "assignment", "list", "--all") or []
 
 def held(name):
     """(role name, where) for one identity, with ids replaced by labels."""
-    where = {SUB.lower(): "subscription", CONTAINER_ID.lower(): "state container"}
+    where = {
+        SUB.lower(): "subscription",
+        CONTAINER_ID.lower(): "state container",
+        MANAGEMENT_CONTAINER_ID.lower(): "management state container",
+        LABS_CONTAINER_ID.lower(): "labs state container",
+        LAB_ACCOUNT_ID.lower(): "lab state account",
+    }
     return sorted((a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
                   for a in assignments if principals[name] and a["principalId"] == principals[name])
 
@@ -101,8 +137,11 @@ expected = {
     "id-platform": [("Contributor", "subscription"),
                     ("Resource Policy Contributor", "subscription"),
                     ("Role Based Access Control Administrator", "subscription"),
+                    ("Storage Blob Data Contributor", "management state container"),
                     ("Storage Blob Data Contributor", "state container")],
     "id-platform-plan": [("Reader", "subscription"),
+                         ("Storage Blob Data Reader", "labs state container"),
+                         ("Storage Blob Data Reader", "management state container"),
                          ("Storage Blob Data Reader", "state container")],
     "id-teardown": [],
 }
@@ -128,5 +167,43 @@ box = az("storage", "container-rm", "show", "--storage-account", STATE_ACCOUNT,
          "-n", STATE_CONTAINER, "-g", STATE_RG)
 check(13, "platform state container exists on an account with keys off",
       box is not None and state.get("allowSharedKeyAccess") is False)
+
+labs_box = az("storage", "container-rm", "show", "--storage-account", STATE_ACCOUNT,
+              "-n", LABS_CONTAINER, "-g", STATE_RG)
+check(15, "labs state container exists on the shared state account",
+      labs_box is not None)
+
+for number, role_name, want_actions in (
+        (16, LABS_VENDING_ROLE, LABS_VENDING_ACTIONS),
+        (17, LABS_VENDING_STATE_ROLE, LABS_VENDING_STATE_ACTIONS)):
+    roles = az("role", "definition", "list", "--name", role_name) or []
+    perms = roles[0]["permissions"][0] if len(roles) == 1 else {}
+    check(number, f"{role_name}: only the declared actions",
+          set(perms.get("actions", [])) == want_actions
+          and not perms.get("notActions") and not perms.get("dataActions"),
+          perms.get("actions", "missing"))
+
+labs_condition = next((a.get("condition") or "" for a in assignments
+                       if principals.get("id-labs")
+                       and a["principalId"] == principals["id-labs"]
+                       and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
+check(18, "id-labs role granting uses the same allow-list condition as id-platform",
+      labs_condition == condition and condition != "")
+
+labs_state_on_main = any(
+    a["principalId"] == principals.get("id-labs")
+    and a["roleDefinitionName"] == LABS_VENDING_STATE_ROLE
+    and STATE_ACCOUNT.lower() in a["scope"].lower()
+    for a in assignments)
+check(19, "Labs Vending State is not assigned on the main state account",
+      principals.get("id-labs") is not None and not labs_state_on_main)
+
+labs_want = [(LABS_VENDING_ROLE, "subscription"),
+             (LABS_VENDING_STATE_ROLE, "lab state account"),
+             ("Role Based Access Control Administrator", "subscription"),
+             ("Storage Blob Data Contributor", "labs state container")]
+labs_got = held("id-labs")
+check(20, "id-labs holds exactly its 4 roles, no more",
+      principals.get("id-labs") is not None and labs_got == sorted(labs_want), labs_got)
 
 sys.exit(1 if failed else 0)

@@ -23,3 +23,9 @@ output "teardown_identity_client_id" {
   value       = azurerm_user_assigned_identity.teardown.client_id
   sensitive   = true
 }
+
+output "labs_identity_client_id" {
+  description = "Client id of id-labs. GitHub secret AZURE_LABS_CLIENT_ID. Do not print it."
+  value       = azurerm_user_assigned_identity.labs.client_id
+  sensitive   = true
+}
