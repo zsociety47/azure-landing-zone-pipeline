@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Reads the live Azure side of the labs root and prints PASS or FAIL.
+
+Needs: az signed in to the right subscription (az login).
+Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
+Side effects: none. Does not print subscription, tenant, client or principal ids.
+An empty lab list still runs the orphan-group check and can pass.
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+SUFFIX = "zeon01"
+PLATFORM_RG = f"rg-platform-{SUFFIX}"
+STATE_RG = f"rg-tfstate-{SUFFIX}"
+LAB_STATE_RG = f"rg-labstate-{SUFFIX}"
+LAB_ACCOUNT = f"stlabstate{SUFFIX}"
+OWNER = "zeon"
+PROJECT = "azure-landing-zone-pipeline"
+REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
+TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
+KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG}
+LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
+
+failed = False
+
+
+def az(*args):
+    """Read one thing as JSON. Returns None if it is missing or unreadable."""
+    run = subprocess.run(["az", *args, "-o", "json"], capture_output=True, text=True)
+    if run.returncode != 0 or not run.stdout.strip():
+        return None
+    return json.loads(run.stdout)
+
+
+def check(number, label, ok, found="nothing or not as declared"):
+    global failed
+    print(f"{number:02d}  {label}: " + ("PASS" if ok else f"FAIL (found {found})"))
+    failed = failed or not ok
+
+
+def load_labs():
+    try:
+        data = json.loads(LABS_FILE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    labs = data.get("labs")
+    return labs if isinstance(labs, dict) else None
+
+
+account = az("account", "show")
+if account is None:
+    sys.exit("SKIP all: az is not signed in.")
+SUB = f"/subscriptions/{account['id']}"
+
+labs = load_labs()
+check(1, "labs.auto.tfvars.json has a labs map", labs is not None, "missing or unreadable")
+if labs is None:
+    sys.exit(1)
+
+assignments = az("role", "assignment", "list", "--all") or []
+groups = az("group", "list") or []
+number = 2
+
+for lab, spec in labs.items():
+    group_name = f"rg-{lab}-{SUFFIX}"
+    container = f"lab-{lab}"
+    group_id = f"{SUB}/resourceGroups/{group_name}"
+    container_id = (
+        f"{SUB}/resourceGroups/{LAB_STATE_RG}/providers/Microsoft.Storage/"
+        f"storageAccounts/{LAB_ACCOUNT}/blobServices/default/containers/{container}"
+    )
+    want_tags = {
+        "owner": OWNER,
+        "project": PROJECT,
+        "expires-on": spec.get("expires_on"),
+    }
+    group = az("group", "show", "-n", group_name) or {}
+    check(number, f"{group_name} exists with owner, project, and expires-on tags",
+          group.get("tags") == want_tags, group.get("tags", "missing"))
+    number += 1
+
+    principals = {}
+    for identity, subject in (
+        (f"id-plan-{lab}", f"{REPO}:environment:lab-plan-{lab}"),
+        (f"id-workload-{lab}", f"{REPO}:environment:lab-apply-{lab}"),
+        (f"uami-{lab}", None),
+    ):
+        found = az("identity", "show", "-n", identity, "-g", group_name) or {}
+        principals[identity] = found.get("principalId")
+        creds = az("identity", "federated-credential", "list",
+                   "--identity-name", identity, "-g", group_name) or []
+        if subject is None:
+            ok = found.get("name") == identity and creds == []
+            label = f"{identity} exists with no GitHub sign-in"
+        else:
+            ok = (found.get("name") == identity and len(creds) == 1
+                  and creds[0].get("subject") == subject
+                  and creds[0].get("issuer") == "https://token.actions.githubusercontent.com"
+                  and creds[0].get("audiences") == ["api://AzureADTokenExchange"])
+            label = f"{identity} exists with exactly one GitHub sign-in, the expected one"
+        check(number, label, ok)
+        number += 1
+
+    box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
+             "-n", container, "-g", LAB_STATE_RG)
+    check(number, f"container {container} exists on {LAB_ACCOUNT}", box is not None)
+    number += 1
+
+    def held(principal_id, scopes):
+        where = {scope.lower(): label for scope, label in scopes.items()}
+        return sorted(
+            (a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
+            for a in assignments
+            if principal_id and a["principalId"] == principal_id
+        )
+
+    plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
+    plan_got = held(principals.get(f"id-plan-{lab}"), {
+        group_id: "lab group",
+        container_id: "lab container",
+    })
+    check(number, f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container",
+          principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
+    number += 1
+
+    workload_want = [("Contributor", "lab group"), ("Storage Blob Data Contributor", "lab container")]
+    workload_got = held(principals.get(f"id-workload-{lab}"), {
+        group_id: "lab group",
+        container_id: "lab container",
+    })
+    check(number, f"id-workload-{lab} holds exactly Contributor on the group and Blob Data Contributor on its container",
+          principals.get(f"id-workload-{lab}") is not None and workload_got == sorted(workload_want),
+          workload_got)
+    number += 1
+
+    roles = spec.get("subscription_roles") or []
+    uami_want = sorted((role, "subscription") for role in roles)
+    uami_got = held(principals.get(f"uami-{lab}"), {SUB: "subscription"})
+    check(number, f"uami-{lab} holds exactly the listed subscription roles",
+          principals.get(f"uami-{lab}") is not None and uami_got == uami_want, uami_got)
+    number += 1
+
+    teardown = az("identity", "show", "-n", "id-teardown", "-g", PLATFORM_RG) or {}
+    teardown_id = teardown.get("principalId")
+    teardown_on_lab = sorted(
+        (a["roleDefinitionName"],
+         "lab group" if a["scope"].lower() == group_id.lower()
+         else "lab container" if a["scope"].lower() == container_id.lower()
+         else "another scope")
+        for a in assignments
+        if teardown_id and a["principalId"] == teardown_id
+        and a["scope"].lower() in {group_id.lower(), container_id.lower()}
+    )
+    teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
+    check(number, f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}",
+          teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
+    number += 1
+
+allowed = set(KEEP_GROUPS)
+allowed.update(f"rg-{lab}-{SUFFIX}" for lab in labs)
+orphans = sorted(
+    g["name"] for g in groups
+    if g.get("name", "").startswith("rg-") and g["name"].endswith(f"-{SUFFIX}")
+    and g["name"] not in allowed
+)
+check(number, "no extra rg-*-zeon01 resource groups exist", orphans == [], orphans)
+
+sys.exit(1 if failed else 0)

@@ -9,6 +9,10 @@ updates:
     directory: "/infra/environments/management"
     schedule:
       interval: "monthly"
+  - package-ecosystem: "terraform"
+    directory: "/infra/environments/labs"
+    schedule:
+      interval: "monthly"
   # GitHub Actions. The first workflows land in stage 2.
   - package-ecosystem: "github-actions"
     directory: "/"
