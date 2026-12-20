@@ -2,7 +2,7 @@
 
 Do these in order. Every step needs Zeon's yes before it starts. Stop when a step does not match what is written here.
 
-This file covers the labs state container, `id-labs`, and the labs root. Later tasks add the teardown workflow and the Cost Dashboard lab.
+This file covers the labs state container, `id-labs`, the labs root, and the teardown workflow. A later task adds the Cost Dashboard lab.
 
 The platform root is applied by hand from the laptop. The labs root applies through the `labs` workflow. Pull request checks do not sign in to Azure.
 
@@ -97,3 +97,29 @@ python3 scripts/verify-labs.py
 ```
 
 The helper creates `lab-plan-<lab>` and `lab-apply-<lab>` and stores the client ids as environment secrets. Do not print those ids. Every verify line has to pass.
+
+## 4. Teardown
+
+### a. Environment secret
+
+Needs Zeon's yes. Changes GitHub.
+
+Set environment secret `AZURE_TEARDOWN_CLIENT_ID` on `lab-teardown`. The value is the sensitive output `teardown_identity_client_id`. Pipe it straight into `gh secret set --env`. Do not print it.
+
+### b. First run, plan
+
+Needs Zeon's yes.
+
+Run the `lab-teardown` workflow by hand on `main`. Lab name: the test lab. Mode: `plan`. Read the address list. If `infra/labs/<lab>/` is not there yet, the job prints `nothing to destroy` and succeeds.
+
+### c. Destroy the test lab
+
+Needs Zeon's yes. Changes Azure.
+
+Run the workflow again with mode `destroy`. Then:
+
+```
+python3 scripts/verify-teardown.py <lab>
+```
+
+Every verify line has to pass. The schedule stays off. Turning it on is a reviewed pull request after two clean build-and-destroy runs.

@@ -1,0 +1,197 @@
+# Tear down what a lab deployed. The schedule stays off.
+# Logs show resource addresses and redacted errors only.
+# The plan file stays on the runner. It is never uploaded.
+name: lab-teardown
+
+on:
+  workflow_dispatch:
+    inputs:
+      lab:
+        description: Lab name from labs.auto.tfvars.json
+        required: true
+        type: string
+      mode:
+        description: plan or destroy
+        type: choice
+        options:
+          - plan
+          - destroy
+        default: plan
+  # schedule:
+  #   - cron: "0 6 * * *"
+  # Turning the schedule on is a reviewed pull request after two clean
+  # build-and-destroy runs (decision 52).
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  targets:
+    name: targets
+    runs-on: ubuntu-latest
+    outputs:
+      labs: ${{ steps.pick.outputs.labs }}
+      skipped: ${{ steps.pick.outputs.skipped }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Pick labs
+        id: pick
+        env:
+          LAB: ${{ github.event.inputs.lab }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 scripts/teardown-targets.py manual --lab "$LAB" --skipped "$RUNNER_TEMP/skipped.json"
+          else
+            python3 scripts/teardown-targets.py scheduled --skipped "$RUNNER_TEMP/skipped.json"
+          fi > "$RUNNER_TEMP/labs.json"
+          {
+            echo "labs<<LABS_EOF"
+            tr -d '\n' < "$RUNNER_TEMP/labs.json"
+            echo
+            echo "LABS_EOF"
+            echo "skipped<<SKIPPED_EOF"
+            tr -d '\n' < "$RUNNER_TEMP/skipped.json"
+            echo
+            echo "SKIPPED_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  teardown:
+    name: teardown
+    needs: targets
+    if: needs.targets.outputs.labs != '[]'
+    runs-on: ubuntu-latest
+    environment: lab-teardown
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(needs.targets.outputs.labs) }}
+    concurrency:
+      group: lab-teardown-${{ matrix.lab }}
+      cancel-in-progress: false
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_TEARDOWN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      MODE: ${{ github.event.inputs.mode || 'destroy' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Main only
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "Teardown runs only from main."
+            exit 1
+          fi
+
+      - name: Lab folder
+        id: folder
+        run: |
+          set -euo pipefail
+          if [ ! -d "infra/labs/${{ matrix.lab }}" ]; then
+            echo "nothing to destroy"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Terraform
+        if: steps.folder.outputs.present == 'true'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.15.0" # versions.tf requires ~> 1.15.0
+          terraform_wrapper: false
+
+      - name: Init
+        if: steps.folder.outputs.present == 'true'
+        working-directory: infra/labs/${{ matrix.lab }}
+        run: |
+          set -euo pipefail
+          if ! terraform init -input=false >init.txt 2>init.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors init.err
+            rm -f init.txt init.err
+            exit 1
+          fi
+          rm -f init.txt init.err
+          echo "Initialized."
+
+      - name: Plan destroy
+        if: steps.folder.outputs.present == 'true'
+        working-directory: infra/labs/${{ matrix.lab }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f plan.txt plan.err plan.json show.err tfplan' EXIT
+          if ! terraform plan -destroy -input=false -no-color -out=tfplan >plan.txt 2>plan.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors plan.err
+            exit 1
+          fi
+          rm -f plan.txt plan.err
+          if ! terraform show -json tfplan >plan.json 2>show.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors show.err
+            exit 1
+          fi
+          rm -f show.err
+          python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" addresses plan.json
+          rm -f plan.json
+          if [ "$MODE" = "destroy" ]; then
+            set +e
+            terraform apply -input=false -no-color tfplan 2>&1 | python3 -u "$GITHUB_WORKSPACE/scripts/terraform-public.py" apply
+            status=$?
+            set -e
+            exit "$status"
+          fi
+
+  issue:
+    name: issue
+    needs: [targets, teardown]
+    if: always() && (needs.teardown.result == 'failure' || needs.targets.outputs.skipped != '[]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIPPED: ${{ needs.targets.outputs.skipped }}
+          TEARDOWN: ${{ needs.teardown.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          skipped = json.loads(os.environ.get("SKIPPED") or "[]")
+          run_url = os.environ["RUN_URL"]
+          def open_issue(title, body):
+              subprocess.run(
+                  ["gh", "issue", "create", "--title", title, "--body", body],
+                  check=True,
+              )
+          for lab in skipped:
+              open_issue(f"Teardown skipped: {lab}", f"Lab: {lab}\nRun: {run_url}\n")
+          if os.environ.get("TEARDOWN") == "failure":
+              raw = subprocess.check_output(
+                  ["gh", "api", f"repos/{os.environ['REPO']}/actions/runs/{os.environ['RUN_ID']}/jobs"],
+                  text=True,
+              )
+              jobs = json.loads(raw).get("jobs") or []
+              failed = []
+              for job in jobs:
+                  match = re.fullmatch(r"teardown \((.+)\)", job.get("name") or "")
+                  if match and job.get("conclusion") == "failure":
+                      failed.append(match.group(1))
+              for lab in failed:
+                  open_issue(f"Teardown failed: {lab}", f"Lab: {lab}\nRun: {run_url}\n")
+          PY
