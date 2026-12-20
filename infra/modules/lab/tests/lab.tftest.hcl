@@ -1,0 +1,143 @@
+mock_provider "azurerm" {
+  override_resource {
+    target = azurerm_user_assigned_identity.plan
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-plan-costdash"
+    }
+    override_during = plan
+  }
+
+  override_resource {
+    target = azurerm_user_assigned_identity.workload
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-workload-costdash"
+    }
+    override_during = plan
+  }
+
+  override_resource {
+    target = azurerm_user_assigned_identity.uami
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/uami-costdash"
+    }
+    override_during = plan
+  }
+}
+
+variables {
+  name                             = "costdash"
+  expires_on                       = "2026-12-31"
+  subscription_roles               = ["Cost Management Reader", "Log Analytics Data Reader"]
+  location                         = "East US"
+  name_suffix                      = "zeon01"
+  owner                            = "zeon"
+  project                          = "azure-landing-zone-pipeline"
+  subscription_id                  = "00000000-0000-0000-0000-000000000000"
+  github_repository_subject_prefix = "repo:example@1/example@2"
+  lab_state_storage_account_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
+  teardown_principal_id            = "00000000-0000-0000-0000-000000000001"
+  teardown_role_definition_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
+}
+
+run "plans_one_lab" {
+  command = plan
+
+  assert {
+    condition     = azurerm_resource_group.lab.name == "rg-costdash-zeon01"
+    error_message = "Resource group name must be rg-<name>-<suffix>."
+  }
+
+  assert {
+    condition = (
+      azurerm_resource_group.lab.tags["owner"] == "zeon" &&
+      azurerm_resource_group.lab.tags["project"] == "azure-landing-zone-pipeline" &&
+      azurerm_resource_group.lab.tags["expires-on"] == "2026-12-31" &&
+      length(azurerm_resource_group.lab.tags) == 3
+    )
+    error_message = "Resource group must have owner, project, and expires-on tags."
+  }
+
+  assert {
+    condition     = azurerm_federated_identity_credential.plan.subject == "repo:example@1/example@2:environment:lab-plan-costdash"
+    error_message = "Plan identity subject must use lab-plan-<name>."
+  }
+
+  assert {
+    condition     = azurerm_federated_identity_credential.workload.subject == "repo:example@1/example@2:environment:lab-apply-costdash"
+    error_message = "Apply identity subject must use lab-apply-<name>."
+  }
+
+  assert {
+    condition     = azurerm_user_assigned_identity.uami.name == "uami-costdash"
+    error_message = "Runtime identity must be uami-<name>."
+  }
+
+  assert {
+    condition = (
+      azurerm_user_assigned_identity.plan.name == "id-plan-costdash" &&
+      azurerm_user_assigned_identity.workload.name == "id-workload-costdash"
+    )
+    error_message = "Plan and apply identities must use the lab name."
+  }
+
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.plan.user_assigned_identity_id == azurerm_user_assigned_identity.plan.id &&
+      azurerm_federated_identity_credential.workload.user_assigned_identity_id == azurerm_user_assigned_identity.workload.id &&
+      azurerm_federated_identity_credential.plan.user_assigned_identity_id != azurerm_user_assigned_identity.uami.id &&
+      azurerm_federated_identity_credential.workload.user_assigned_identity_id != azurerm_user_assigned_identity.uami.id
+    )
+    error_message = "Federated credentials belong to the plan and apply identities. The runtime identity has none."
+  }
+
+  assert {
+    condition     = azurerm_storage_container.lab.name == "lab-costdash"
+    error_message = "State container must be lab-<name>."
+  }
+
+  assert {
+    condition     = azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
+    error_message = "id-teardown must get the Lab Teardown role on the lab group."
+  }
+
+  assert {
+    condition     = azurerm_role_assignment.teardown_state.role_definition_name == "Storage Blob Data Contributor"
+    error_message = "id-teardown must get Storage Blob Data Contributor on the lab container."
+  }
+}
+
+run "rejects_bad_name" {
+  command = plan
+
+  variables {
+    name = "NO"
+  }
+
+  expect_failures = [
+    var.name,
+  ]
+}
+
+run "rejects_bad_date" {
+  command = plan
+
+  variables {
+    expires_on = "31-12-2026"
+  }
+
+  expect_failures = [
+    var.expires_on,
+  ]
+}
+
+run "rejects_role_outside_allow_list" {
+  command = plan
+
+  variables {
+    subscription_roles = ["Owner"]
+  }
+
+  expect_failures = [
+    var.subscription_roles,
+  ]
+}

@@ -1,0 +1,42 @@
+# Lab vending module
+
+One call of this module vends one lab. It is not used by a root yet.
+
+It creates a tagged resource group, three user-assigned identities, two GitHub OpenID Connect (OIDC) federated credentials, one private state container, and the role assignments those identities need. It does not create policy, a network, a budget, or a Key Vault.
+
+## Names
+
+| What | Name |
+|---|---|
+| Resource group | `rg-<name>-<name_suffix>` |
+| Plan identity | `id-plan-<name>` |
+| Apply identity | `id-workload-<name>` |
+| Runtime identity | `uami-<name>` |
+| State container | `lab-<name>` |
+
+The resource group tags are `owner`, `project`, and `expires-on`. `expires_on` is a date typed in the pull request. The module does not call `timestamp()`.
+
+## Sign-in
+
+`id-plan-<name>` trusts `<github_repository_subject_prefix>:environment:lab-plan-<name>`.
+`id-workload-<name>` trusts `<github_repository_subject_prefix>:environment:lab-apply-<name>`.
+`uami-<name>` has no federated credential. It is what the lab app runs as.
+
+## Access
+
+- Plan identity: Reader on the lab group, Storage Blob Data Reader on that lab's container only.
+- Apply identity: Contributor on the lab group, Storage Blob Data Contributor on that lab's container only.
+- Runtime identity: each role in `subscription_roles` at subscription scope. The allow-list must match `grantable_role_names` in the platform root. Azure's grant condition on `id-labs` is the real guard.
+- `id-teardown`: the Lab Teardown custom role on the lab group, and Storage Blob Data Contributor on that lab's container. Destroy has to write state. Decision 16 described teardown as read and delete.
+
+The state container has no `prevent_destroy`, so removing a lab can remove its container (decisions 14 and 17).
+
+## Tests
+
+From this folder, after `terraform init -backend=false`:
+
+```
+terraform test
+```
+
+The tests use a mock Azure provider and `command = plan`. They do not sign in to Azure.
