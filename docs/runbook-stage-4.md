@@ -2,9 +2,9 @@
 
 Do these in order. Every step needs Zeon's yes before it starts. Stop when a step does not match what is written here.
 
-This file covers task 1 only: the labs state container and `id-labs`. Later tasks add the vending module, the labs root, the teardown workflow, and the Cost Dashboard lab.
+This file covers the labs state container, `id-labs`, and the labs root. Later tasks add the teardown workflow and the Cost Dashboard lab.
 
-The platform root is applied by hand from the laptop, the same way `management_state.tf` and `teardown.tf` were applied. Merging this change does not start the management workflow. Pull request checks do not sign in to Azure.
+The platform root is applied by hand from the laptop. The labs root applies through the `labs` workflow. Pull request checks do not sign in to Azure.
 
 ## 1. Bootstrap the labs state container and `id-labs`
 
@@ -70,3 +70,28 @@ No Azure change. After the apply, confirm:
 ```
 python3 scripts/verify-platform.py
 ```
+
+## 2. First labs run
+
+Needs Zeon's yes.
+
+Merging the labs-root pull request starts the `labs` workflow, because it watches `infra/environments/labs/` and `infra/modules/lab/`. The lab list is empty on purpose. Read the plan job log. The address list must be empty. That is the proof that sign-in and `tfstate-labs` work with nothing created.
+
+Then reject the waiting apply job (Review deployments, Reject). Do not leave it waiting. Do not approve `labs-apply` on this first run.
+
+If init fails because the labs state blob does not exist yet, stop. The plan identity can read that container and cannot create the first blob.
+
+## 3. A lab's first apply
+
+Needs Zeon's yes. Changes Azure and GitHub.
+
+Add one entry to `infra/environments/labs/labs.auto.tfvars.json` in a pull request. Merge it. Read the plan list. Approve `labs-apply` only when that list is the lab the pull request named.
+
+After the apply finishes, from the laptop:
+
+```
+scripts/new-lab-github.sh <lab>
+python3 scripts/verify-labs.py
+```
+
+The helper creates `lab-plan-<lab>` and `lab-apply-<lab>` and stores the client ids as environment secrets. Do not print those ids. Every verify line has to pass.

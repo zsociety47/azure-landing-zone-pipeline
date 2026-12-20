@@ -13,6 +13,8 @@ terraform -chdir=infra/environments/management init -backend=false -input=false 
 terraform -chdir=infra/environments/management validate
 terraform -chdir=infra/modules/lab init -backend=false -input=false >/dev/null
 terraform -chdir=infra/modules/lab validate
+terraform -chdir=infra/environments/labs init -backend=false -input=false >/dev/null
+terraform -chdir=infra/environments/labs validate
 
 echo "== test"
 terraform -chdir=infra/modules/lab test
@@ -26,6 +28,9 @@ python3 -c '
 import pathlib, sys
 for name in sys.argv[1:]:
     compile(pathlib.Path(name).read_text(), name, "exec")
-' scripts/terraform-public.py scripts/verify-management.py scripts/verify-platform.py scripts/test-tag-policy.py
+' scripts/terraform-public.py scripts/verify-management.py scripts/verify-platform.py scripts/verify-labs.py scripts/test-tag-policy.py
+
+echo "== shell"
+bash -n scripts/new-lab-github.sh
 
 echo "All checks passed."
