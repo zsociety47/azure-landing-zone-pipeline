@@ -54,6 +54,12 @@ variable "management_state_container_name" {
   default     = "tfstate-management"
 }
 
+variable "labs_state_container_name" {
+  description = "State container for the labs root. id-labs can write it. id-platform-plan can read it. Applied with this root, by hand."
+  type        = string
+  default     = "tfstate-labs"
+}
+
 variable "lab_state_resource_group_name" {
   description = "Group for lab Terraform state. Separate from the locked platform state group."
   type        = string
@@ -88,4 +94,10 @@ variable "github_environment_name" {
   description = "GitHub environment on the apply job. The apply credential's subject matches this name. The plan job must not set an environment."
   type        = string
   default     = "platform-apply"
+}
+
+variable "labs_environment_name" {
+  description = "GitHub environment on the labs apply job. The id-labs credential's subject matches this name."
+  type        = string
+  default     = "labs-apply"
 }

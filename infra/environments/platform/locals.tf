@@ -12,6 +12,7 @@ locals {
   repository_name  = split("/", var.github_repository)[1]
   plan_subject     = "repo:${local.repository_owner}@${var.github_owner_id}/${local.repository_name}@${var.github_repository_id}:ref:refs/heads/main"
   apply_subject    = "repo:${local.repository_owner}@${var.github_owner_id}/${local.repository_name}@${var.github_repository_id}:environment:${var.github_environment_name}"
+  labs_subject     = "repo:${local.repository_owner}@${var.github_owner_id}/${local.repository_name}@${var.github_repository_id}:environment:${var.labs_environment_name}"
   teardown_subject = "repo:${local.repository_owner}@${var.github_owner_id}/${local.repository_name}@${var.github_repository_id}:environment:lab-teardown"
 
   grantable_role_names = toset([

@@ -1,0 +1,91 @@
+# id-labs applies the labs root (decisions 51 and 54). It signs in only
+# from the labs-apply environment, which waits for approval. Applied by
+# hand with this root. The grant condition is the same local as id-platform.
+
+resource "azurerm_user_assigned_identity" "labs" {
+  name                = "id-labs"
+  location            = azurerm_resource_group.platform.location
+  resource_group_name = azurerm_resource_group.platform.name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "labs_apply" {
+  name                      = "github-labs-apply"
+  user_assigned_identity_id = azurerm_user_assigned_identity.labs.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = local.labs_subject
+}
+
+# Vending writes: resource groups and user-assigned identities.
+# */read covers reads. No policy, Key Vault, storage account, or
+# Microsoft.Authorization actions.
+resource "azurerm_role_definition" "labs_vending" {
+  name        = "Labs Vending (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "Vend a lab resource group and its user-assigned identities. No policy, secrets, or role writes."
+
+  permissions {
+    actions = [
+      "*/read",
+      "Microsoft.Resources/subscriptions/resourceGroups/read",
+      "Microsoft.Resources/subscriptions/resourceGroups/write",
+      "Microsoft.Resources/subscriptions/resourceGroups/delete",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/read",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/write",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/read",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write",
+      "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/delete",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+resource "azurerm_role_assignment" "labs_vending" {
+  scope                            = data.azurerm_subscription.current.id
+  role_definition_id               = azurerm_role_definition.labs_vending.role_definition_resource_id
+  principal_id                     = azurerm_user_assigned_identity.labs.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Labs pipeline. Custom role labs-vending. No policy or role writes."
+}
+
+# Control plane only: create and delete a lab's state container.
+# Assigned on the lab state account, never on the main state account.
+resource "azurerm_role_definition" "labs_vending_state" {
+  name        = "Labs Vending State (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "Read, write, and delete blob containers. Assigned on the lab state account only."
+
+  permissions {
+    actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+resource "azurerm_role_assignment" "labs_vending_state" {
+  scope                            = azurerm_storage_account.lab_state.id
+  role_definition_id               = azurerm_role_definition.labs_vending_state.role_definition_resource_id
+  principal_id                     = azurerm_user_assigned_identity.labs.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Create and delete lab state containers on the lab state account only."
+}
+
+resource "azurerm_role_assignment" "labs_role_admin" {
+  scope                            = data.azurerm_subscription.current.id
+  role_definition_name             = "Role Based Access Control Administrator"
+  principal_id                     = azurerm_user_assigned_identity.labs.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  condition_version                = "2.0"
+  condition                        = local.grant_condition
+  description                      = "May grant only the allow-list, and only to app identities. Owner is not on the list."
+}
