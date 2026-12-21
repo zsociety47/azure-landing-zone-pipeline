@@ -15,12 +15,13 @@ SUFFIX = "zeon01"
 PLATFORM_RG = f"rg-platform-{SUFFIX}"
 STATE_RG = f"rg-tfstate-{SUFFIX}"
 LAB_STATE_RG = f"rg-labstate-{SUFFIX}"
+STATIC_WEB_RG = f"rg-staticweb-poc-{SUFFIX}"  # first project, permanent (DESIGN decision 43), not part of this lab
 LAB_ACCOUNT = f"stlabstate{SUFFIX}"
 OWNER = "zeon"
 PROJECT = "azure-landing-zone-pipeline"
 REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
-KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG}
+KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
 
 failed = False
