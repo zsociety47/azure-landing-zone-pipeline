@@ -37,6 +37,17 @@ class LabWorkflowTest(unittest.TestCase):
         self.assertNotIn("upload-artifact", LAB)
         self.assertNotIn("actions/upload-artifact", LAB)
 
+    def test_alert_email_on_plan_apply_and_teardown(self):
+        top, _, jobs = LAB.partition("\njobs:\n")
+        check, _, rest = jobs.partition("\n  plan:\n")
+        plan, _, apply = rest.partition("\n  apply:\n")
+        line = "TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}"
+        self.assertNotIn("TF_VAR_alert_email", top)
+        self.assertNotIn("TF_VAR_alert_email", check)
+        self.assertIn(line, plan)
+        self.assertIn(line, apply)
+        self.assertIn(line, TEARDOWN)
+
 
 if __name__ == "__main__":
     unittest.main()
