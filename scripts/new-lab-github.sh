@@ -33,7 +33,7 @@ if ! labs_apply="$(gh api "repos/${repo}/environments/labs-apply")"; then
 fi
 
 prevent_self_review="$(printf '%s' "$labs_apply" | jq -r '
-  [.protection_rules[] | select(.type == "required_reviewers") | .prevent_self_review] | first // empty
+  [.protection_rules[] | select(.type == "required_reviewers") | .prevent_self_review] | first
 ')"
 reviewer_id="$(printf '%s' "$labs_apply" | jq -r '
   [.protection_rules[] | select(.type == "required_reviewers") | .reviewers[] | select(.type == "User") | .reviewer.id] | first // empty
