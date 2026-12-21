@@ -1,0 +1,189 @@
+# Plan a lab's own code on main, then apply after the lab-apply approval.
+# The plan file stays on the runner. It is never uploaded.
+# Logs show resource addresses and redacted errors only.
+name: lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      lab:
+        description: Lab name from labs.auto.tfvars.json
+        required: true
+        type: string
+      mode:
+        description: plan or apply
+        type: choice
+        options:
+          - plan
+          - apply
+        default: plan
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: lab-${{ inputs.lab }}
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.folder.outputs.present }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Main only
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "Lab runs only from main."
+            exit 1
+          fi
+
+      - name: Lab name
+        env:
+          LAB: ${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          # Also refuses names starting with platform, on purpose, so this workflow never builds a lab that teardown would refuse.
+          python3 scripts/teardown-targets.py manual --lab "$LAB"
+
+      - name: Lab folder
+        id: folder
+        env:
+          LAB: ${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          if [ ! -d "infra/labs/${LAB}" ]; then
+            echo "nothing to plan"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  plan:
+    name: plan
+    needs: check
+    if: needs.check.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    environment: lab-plan-${{ inputs.lab }}
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.15.0" # versions.tf requires ~> 1.15.0
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: infra/labs/${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          if ! terraform init -input=false >init.txt 2>init.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors init.err
+            rm -f init.txt init.err
+            exit 1
+          fi
+          rm -f init.txt init.err
+          echo "Initialized."
+
+      - name: Plan
+        id: plan
+        working-directory: infra/labs/${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f plan.txt plan.err plan.json show.err tfplan' EXIT
+          if ! terraform plan -lock=false -input=false -no-color -out=tfplan >plan.txt 2>plan.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors plan.err
+            exit 1
+          fi
+          rm -f plan.txt plan.err
+          if ! terraform show -json tfplan >plan.json 2>show.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors show.err
+            exit 1
+          fi
+          rm -f show.err
+          python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" addresses plan.json | tee "$RUNNER_TEMP/changes.txt"
+          rm -f plan.json
+          {
+            echo "changes<<CHANGES_EOF"
+            cat "$RUNNER_TEMP/changes.txt"
+            echo "CHANGES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  apply:
+    name: apply
+    needs: plan
+    if: inputs.mode == 'apply'
+    runs-on: ubuntu-latest
+    environment: lab-apply-${{ inputs.lab }}
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.15.0" # versions.tf requires ~> 1.15.0
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: infra/labs/${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          if ! terraform init -input=false >init.txt 2>init.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors init.err
+            rm -f init.txt init.err
+            exit 1
+          fi
+          rm -f init.txt init.err
+          echo "Initialized."
+
+      - name: Plan again, then apply if the list matches
+        working-directory: infra/labs/${{ inputs.lab }}
+        env:
+          PLANNED: ${{ needs.plan.outputs.changes }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f plan.txt plan.err plan.json show.err tfplan' EXIT
+          if ! terraform plan -lock=false -input=false -no-color -out=tfplan >plan.txt 2>plan.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors plan.err
+            exit 1
+          fi
+          rm -f plan.txt plan.err
+          if ! terraform show -json tfplan >plan.json 2>show.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors show.err
+            exit 1
+          fi
+          rm -f show.err
+          python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" addresses plan.json | tee "$RUNNER_TEMP/changes.txt"
+          rm -f plan.json
+          python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" same "$RUNNER_TEMP/changes.txt"
+          set +e
+          terraform apply -input=false -no-color tfplan 2>&1 | python3 -u "$GITHUB_WORKSPACE/scripts/terraform-public.py" apply
+          status=$?
+          set -e
+          exit "$status"
