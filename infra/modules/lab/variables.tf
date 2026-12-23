@@ -104,3 +104,15 @@ variable "callback_url_role_definition_id" {
   type        = string
   sensitive   = true
 }
+
+variable "platform_links" {
+  description = "When true, give the apply identity the platform links role on the action group and the Outlook connection."
+  type        = bool
+  default     = false
+}
+
+variable "platform_links_role_definition_id" {
+  description = "Role definition id of the Lab Platform Links custom role. Do not print it."
+  type        = string
+  sensitive   = true
+}

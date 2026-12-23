@@ -60,6 +60,12 @@ variable "callback_url_role_name" {
   default     = "Lab Callback URL (zeon01)"
 }
 
+variable "platform_links_role_name" {
+  description = "Custom platform links role name, including the owner suffix."
+  type        = string
+  default     = "Lab Platform Links (zeon01)"
+}
+
 variable "github_repository" {
   description = "This repository, as owner/name. Used in each lab identity's federated credential."
   type        = string
@@ -84,6 +90,7 @@ variable "labs" {
     expires_on          = string
     subscription_roles  = optional(set(string), [])
     callback_url_access = optional(bool, false)
+    platform_links      = optional(bool, false)
   }))
   default = {}
 }

@@ -1,7 +1,7 @@
 # id-labs applies the labs root (decisions 51 and 54). It signs in only
 # from the labs-apply environment, which waits for approval. Applied by
 # hand with this root. Its grant condition is the id-platform list plus
-# the callback URL role.
+# the callback URL role and the platform links role.
 
 resource "azurerm_user_assigned_identity" "labs" {
   name                = "id-labs"
@@ -101,6 +101,24 @@ resource "azurerm_role_definition" "callback_url" {
   permissions {
     actions = [
       "Microsoft.Logic/workflows/triggers/listCallbackUrl/action",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+# Two actions: read the platform action group, and join the Outlook
+# connection. Assigned on those two items only, and only when a lab
+# sets platform_links.
+resource "azurerm_role_definition" "platform_links" {
+  name        = "Lab Platform Links (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "Read the platform action group and join the Outlook connection. Assigned on those two items only."
+
+  permissions {
+    actions = [
+      "Microsoft.Insights/actionGroups/read",
+      "Microsoft.Web/connections/join/action",
     ]
   }
 

@@ -22,6 +22,7 @@ PROJECT = "azure-landing-zone-pipeline"
 REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
+PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
 KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
 
@@ -133,12 +134,34 @@ for lab, spec in labs.items():
           principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
     number += 1
 
+    links = spec.get("platform_links") is True
+    action_group_id = (
+        f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/microsoft.insights/"
+        f"actionGroups/ag-platform-{SUFFIX}"
+    )
+    connection_id = (
+        f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/Microsoft.Web/"
+        f"connections/outlook-platform-{SUFFIX}"
+    )
     workload_want = [("Contributor", "lab group"), ("Storage Blob Data Contributor", "lab container")]
-    workload_got = held(principals.get(f"id-workload-{lab}"), {
+    workload_scopes = {
         group_id: "lab group",
         container_id: "lab container",
-    })
-    check(number, f"id-workload-{lab} holds exactly Contributor on the group and Blob Data Contributor on its container",
+    }
+    workload_label = f"id-workload-{lab} holds exactly Contributor on the group and Blob Data Contributor on its container"
+    if links:
+        workload_want.extend([
+            (PLATFORM_LINKS_ROLE, "platform action group"),
+            (PLATFORM_LINKS_ROLE, "platform connection"),
+        ])
+        workload_scopes[action_group_id] = "platform action group"
+        workload_scopes[connection_id] = "platform connection"
+        workload_label = (
+            f"id-workload-{lab} holds exactly Contributor on the group, Blob Data Contributor "
+            f"on its container, and {PLATFORM_LINKS_ROLE} on the platform action group and connection"
+        )
+    workload_got = held(principals.get(f"id-workload-{lab}"), workload_scopes)
+    check(number, workload_label,
           principals.get(f"id-workload-{lab}") is not None and workload_got == sorted(workload_want),
           workload_got)
     number += 1
