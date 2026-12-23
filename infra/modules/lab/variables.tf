@@ -92,3 +92,15 @@ variable "teardown_role_definition_id" {
   type        = string
   sensitive   = true
 }
+
+variable "callback_url_access" {
+  description = "When true, give the plan and teardown identities the callback URL role on this lab group."
+  type        = bool
+  default     = false
+}
+
+variable "callback_url_role_definition_id" {
+  description = "Role definition id of the Lab Callback URL custom role. Do not print it."
+  type        = string
+  sensitive   = true
+}

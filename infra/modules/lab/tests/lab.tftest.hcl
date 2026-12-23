@@ -37,6 +37,7 @@ variables {
   lab_state_storage_account_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
   teardown_principal_id            = "00000000-0000-0000-0000-000000000001"
   teardown_role_definition_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
+  callback_url_role_definition_id  = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
 }
 
 run "plans_one_lab" {
@@ -103,6 +104,39 @@ run "plans_one_lab" {
   assert {
     condition     = azurerm_role_assignment.teardown_state.role_definition_name == "Storage Blob Data Contributor"
     error_message = "id-teardown must get Storage Blob Data Contributor on the lab container."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.plan_callback_url) == 0 &&
+      length(azurerm_role_assignment.teardown_callback_url) == 0
+    )
+    error_message = "The callback URL role must stay off unless callback_url_access is true."
+  }
+}
+
+run "assigns_callback_url_when_flag_true" {
+  command = plan
+
+  variables {
+    callback_url_access = true
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.plan_callback_url) == 1 &&
+      azurerm_role_assignment.plan_callback_url[0].role_definition_id == var.callback_url_role_definition_id
+    )
+    error_message = "id-plan must get the callback URL role on the lab group when the flag is true."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.teardown_callback_url) == 1 &&
+      azurerm_role_assignment.teardown_callback_url[0].role_definition_id == var.callback_url_role_definition_id &&
+      azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
+    )
+    error_message = "id-teardown must get the callback URL role on the lab group, and keep the Lab Teardown role."
   }
 }
 

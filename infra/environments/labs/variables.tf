@@ -54,6 +54,12 @@ variable "teardown_role_name" {
   default     = "Lab Teardown (zeon01)"
 }
 
+variable "callback_url_role_name" {
+  description = "Custom callback URL role name, including the owner suffix."
+  type        = string
+  default     = "Lab Callback URL (zeon01)"
+}
+
 variable "github_repository" {
   description = "This repository, as owner/name. Used in each lab identity's federated credential."
   type        = string
@@ -75,8 +81,9 @@ variable "github_repository_id" {
 variable "labs" {
   description = "Labs to vend. Empty until a later pull request adds the first lab."
   type = map(object({
-    expires_on         = string
-    subscription_roles = optional(set(string), [])
+    expires_on          = string
+    subscription_roles  = optional(set(string), [])
+    callback_url_access = optional(bool, false)
   }))
   default = {}
 }
