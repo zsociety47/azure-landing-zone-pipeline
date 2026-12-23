@@ -25,19 +25,20 @@ mock_provider "azurerm" {
 }
 
 variables {
-  name                             = "costdash"
-  expires_on                       = "2026-12-31"
-  subscription_roles               = ["Cost Management Reader", "Log Analytics Data Reader"]
-  location                         = "East US"
-  name_suffix                      = "zeon01"
-  owner                            = "zeon"
-  project                          = "azure-landing-zone-pipeline"
-  subscription_id                  = "00000000-0000-0000-0000-000000000000"
-  github_repository_subject_prefix = "repo:example@1/example@2"
-  lab_state_storage_account_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
-  teardown_principal_id            = "00000000-0000-0000-0000-000000000001"
-  teardown_role_definition_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
-  callback_url_role_definition_id  = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
+  name                              = "costdash"
+  expires_on                        = "2026-12-31"
+  subscription_roles                = ["Cost Management Reader", "Log Analytics Data Reader"]
+  location                          = "East US"
+  name_suffix                       = "zeon01"
+  owner                             = "zeon"
+  project                           = "azure-landing-zone-pipeline"
+  subscription_id                   = "00000000-0000-0000-0000-000000000000"
+  github_repository_subject_prefix  = "repo:example@1/example@2"
+  lab_state_storage_account_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
+  teardown_principal_id             = "00000000-0000-0000-0000-000000000001"
+  teardown_role_definition_id       = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
+  callback_url_role_definition_id   = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
+  platform_links_role_definition_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000004"
 }
 
 run "plans_one_lab" {
@@ -113,6 +114,14 @@ run "plans_one_lab" {
     )
     error_message = "The callback URL role must stay off unless callback_url_access is true."
   }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.workload_platform_action_group) == 0 &&
+      length(azurerm_role_assignment.workload_platform_connection) == 0
+    )
+    error_message = "The platform links role must stay off unless platform_links is true."
+  }
 }
 
 run "assigns_callback_url_when_flag_true" {
@@ -137,6 +146,32 @@ run "assigns_callback_url_when_flag_true" {
       azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
     )
     error_message = "id-teardown must get the callback URL role on the lab group, and keep the Lab Teardown role."
+  }
+}
+
+run "assigns_platform_links_when_flag_true" {
+  command = plan
+
+  variables {
+    platform_links = true
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.workload_platform_action_group) == 1 &&
+      azurerm_role_assignment.workload_platform_action_group[0].role_definition_id == var.platform_links_role_definition_id &&
+      azurerm_role_assignment.workload_platform_action_group[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-platform-zeon01/providers/microsoft.insights/actionGroups/ag-platform-zeon01"
+    )
+    error_message = "id-workload must get the platform links role on the platform action group when the flag is true."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.workload_platform_connection) == 1 &&
+      azurerm_role_assignment.workload_platform_connection[0].role_definition_id == var.platform_links_role_definition_id &&
+      azurerm_role_assignment.workload_platform_connection[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-platform-zeon01/providers/Microsoft.Web/connections/outlook-platform-zeon01"
+    )
+    error_message = "id-workload must get the platform links role on the Outlook connection when the flag is true."
   }
 }
 

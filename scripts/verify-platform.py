@@ -8,6 +8,7 @@ Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
 Side effects: none. Does not print subscription, tenant, client or principal ids.
 """
 import json
+import pathlib
 import subprocess
 import sys
 
@@ -28,6 +29,9 @@ GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Log Analytics Reader", "Log Analytics Data Reader", "Monitoring Reader"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
+PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
+CONNECTION_NAME = f"outlook-platform-{SUFFIX}"
+LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
 LABS_VENDING_ROLE = f"Labs Vending ({SUFFIX})"
 LABS_VENDING_STATE_ROLE = f"Labs Vending State ({SUFFIX})"
 NOT_ACTIONS = {"Microsoft.Resources/subscriptions/resourceGroups/delete",
@@ -121,6 +125,9 @@ check(8, "teardown custom role: read and delete only, with the five exclusions",
 assignments = az("role", "assignment", "list", "--all") or []
 
 
+LABS = json.loads(LABS_FILE.read_text())["labs"]
+
+
 def held(name):
     """(role name, where) for one identity, with ids replaced by labels."""
     where = {
@@ -130,6 +137,9 @@ def held(name):
         LABS_CONTAINER_ID.lower(): "labs state container",
         LAB_ACCOUNT_ID.lower(): "lab state account",
     }
+    for lab in LABS:
+        where[f"{SUB}/resourceGroups/rg-{lab}-{SUFFIX}".lower()] = f"rg-{lab}-{SUFFIX}"
+        where[f"{LAB_ACCOUNT_ID}/blobServices/default/containers/lab-{lab}".lower()] = f"lab-{lab}"
     return sorted((a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
                   for a in assignments if principals[name] and a["principalId"] == principals[name])
 
@@ -144,7 +154,15 @@ expected = {
                          ("Storage Blob Data Reader", "labs state container"),
                          ("Storage Blob Data Reader", "management state container"),
                          ("Storage Blob Data Reader", "state container")],
-    "id-teardown": [],
+    # Nothing on the platform. Only what vending gives it for each listed lab.
+    "id-teardown": [
+        grant
+        for lab, spec in LABS.items()
+        for grant in [
+            (TEARDOWN_ROLE, f"rg-{lab}-{SUFFIX}"),
+            ("Storage Blob Data Contributor", f"lab-{lab}"),
+        ] + ([(CALLBACK_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("callback_url_access") is True else [])
+    ],
 }
 for number, (name, want) in enumerate(expected.items(), start=9):
     got = held(name)
@@ -188,16 +206,17 @@ labs_condition = next((a.get("condition") or "" for a in assignments
                        if principals.get("id-labs")
                        and a["principalId"] == principals["id-labs"]
                        and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
-labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE]
+labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE, PLATFORM_LINKS_ROLE]
               for r in (az("role", "definition", "list", "--name", n) or [])]
 labs_listed = {g.strip() for part in labs_condition.split("GuidEquals {")[1:]
                for g in part.split("}")[0].split(",")}
 callback_guids = {r["name"] for r in (az("role", "definition", "list", "--name", CALLBACK_ROLE) or [])}
-check(18, "id-labs role granting is the platform allow-list plus the callback URL role, and only to app identities",
-      len(labs_guids) == 10 and labs_listed == set(labs_guids)
+platform_links_guids = {r["name"] for r in (az("role", "definition", "list", "--name", PLATFORM_LINKS_ROLE) or [])}
+check(18, "id-labs role granting is the platform allow-list plus the callback URL and platform links roles, and only to app identities",
+      len(labs_guids) == 11 and labs_listed == set(labs_guids)
       and labs_condition.count("'ServicePrincipal'") == 2
       and "roleAssignments/write" in labs_condition and "roleAssignments/delete" in labs_condition
-      and callback_guids.isdisjoint(listed) and condition != "")
+      and callback_guids.isdisjoint(listed) and platform_links_guids.isdisjoint(listed) and condition != "")
 
 labs_state_on_main = any(
     a["principalId"] == principals.get("id-labs")
@@ -214,5 +233,21 @@ labs_want = [(LABS_VENDING_ROLE, "subscription"),
 labs_got = held("id-labs")
 check(20, "id-labs holds exactly its 4 roles, no more",
       principals.get("id-labs") is not None and labs_got == sorted(labs_want), labs_got)
+
+connection = az("resource", "show", "-g", PLATFORM_RG, "-n", CONNECTION_NAME,
+                "--resource-type", "Microsoft.Web/connections") or {}
+connection_props = connection.get("properties") or {}
+connection_statuses = connection_props.get("statuses") or []
+connection_status = ""
+if connection_statuses and isinstance(connection_statuses[0], dict):
+    connection_status = connection_statuses[0].get("status") or ""
+if not connection_status:
+    connection_status = connection_props.get("overallStatus") or ""
+locks = az("lock", "list", "--resource", CONNECTION_NAME, "--resource-type", "Microsoft.Web/connections",
+           "-g", PLATFORM_RG) or []
+has_delete_lock = any(lock.get("level") == "CanNotDelete" for lock in locks)
+check(21, f"{CONNECTION_NAME} exists, reads Connected, and has a delete lock",
+      bool(connection) and connection_status == "Connected" and has_delete_lock,
+      "missing" if not connection else f"status {connection_status or 'unknown'}, delete lock {has_delete_lock}")
 
 sys.exit(1 if failed else 0)

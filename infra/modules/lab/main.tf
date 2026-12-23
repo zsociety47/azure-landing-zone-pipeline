@@ -11,6 +11,10 @@ locals {
 
   plan_subject  = "${var.github_repository_subject_prefix}:environment:lab-plan-${var.name}"
   apply_subject = "${var.github_repository_subject_prefix}:environment:lab-apply-${var.name}"
+
+  platform_resource_group_name = "rg-platform-${var.name_suffix}"
+  platform_action_group_id     = "/subscriptions/${var.subscription_id}/resourceGroups/${local.platform_resource_group_name}/providers/microsoft.insights/actionGroups/ag-platform-${var.name_suffix}"
+  outlook_connection_id        = "/subscriptions/${var.subscription_id}/resourceGroups/${local.platform_resource_group_name}/providers/Microsoft.Web/connections/outlook-platform-${var.name_suffix}"
 }
 
 resource "azurerm_resource_group" "lab" {
@@ -142,6 +146,30 @@ resource "azurerm_role_assignment" "teardown_callback_url" {
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
   description                      = "Lets teardown read this lab's Logic App callback URL."
+}
+
+# Decision 59: only a lab that sets the flag gets this two-action role,
+# and only on the two platform items. Never on the group or subscription.
+resource "azurerm_role_assignment" "workload_platform_action_group" {
+  count = var.platform_links ? 1 : 0
+
+  scope                            = local.platform_action_group_id
+  role_definition_id               = var.platform_links_role_definition_id
+  principal_id                     = azurerm_user_assigned_identity.workload.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the lab apply identity read the platform action group."
+}
+
+resource "azurerm_role_assignment" "workload_platform_connection" {
+  count = var.platform_links ? 1 : 0
+
+  scope                            = local.outlook_connection_id
+  role_definition_id               = var.platform_links_role_definition_id
+  principal_id                     = azurerm_user_assigned_identity.workload.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the lab apply identity join the Outlook connection."
 }
 
 # Destroy has to write state, so teardown gets Contributor on this
