@@ -42,6 +42,25 @@ variable "budget_start_date" {
   }
 }
 
+variable "lab_action_groups" {
+  description = "Lab action groups the platform budget notifies. Each entry is <lab>/<action group name>. Empty means email only."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for entry in var.lab_action_groups :
+      can(regex("^[a-z0-9]{3,12}/[a-zA-Z0-9][a-zA-Z0-9-]{0,258}[a-zA-Z0-9]$", entry))
+    ])
+    error_message = "Each lab_action_groups entry is <lab>/<action group name>."
+  }
+
+  validation {
+    condition     = length(var.lab_action_groups) == length(toset(var.lab_action_groups))
+    error_message = "lab_action_groups entries must be unique."
+  }
+}
+
 variable "tag_policy_effect" {
   description = "Effect for the lab resource group tag rule. The other policies stay Audit."
   type        = string
