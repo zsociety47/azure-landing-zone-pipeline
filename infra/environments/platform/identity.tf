@@ -41,6 +41,36 @@ AND
  )
 )
 EOT
+  # id-labs may also grant the callback URL role. id-platform may not.
+  labs_grantable_role_guids = concat(
+    local.grantable_role_guids,
+    [basename(azurerm_role_definition.callback_url.role_definition_resource_id)],
+  )
+  labs_grant_condition = <<-EOT
+(
+ (
+  !(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})
+ )
+ OR
+ (
+  @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${join(", ", local.labs_grantable_role_guids)}}
+  AND
+  @Request[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}
+ )
+)
+AND
+(
+ (
+  !(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})
+ )
+ OR
+ (
+  @Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${join(", ", local.labs_grantable_role_guids)}}
+  AND
+  @Resource[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}
+ )
+)
+EOT
 }
 
 resource "azurerm_user_assigned_identity" "platform" {

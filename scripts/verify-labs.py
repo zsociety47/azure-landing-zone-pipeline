@@ -21,6 +21,7 @@ OWNER = "zeon"
 PROJECT = "azure-landing-zone-pipeline"
 REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
+CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
 
@@ -117,12 +118,18 @@ for lab, spec in labs.items():
             if principal_id and a["principalId"] == principal_id
         )
 
+    callback = spec.get("callback_url_access") is True
     plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
+    if callback:
+        plan_want.append((CALLBACK_ROLE, "lab group"))
     plan_got = held(principals.get(f"id-plan-{lab}"), {
         group_id: "lab group",
         container_id: "lab container",
     })
-    check(number, f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container",
+    plan_label = f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container"
+    if callback:
+        plan_label = f"id-plan-{lab} holds exactly Reader and {CALLBACK_ROLE} on the group and Blob Data Reader on its container"
+    check(number, plan_label,
           principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
     number += 1
 
@@ -155,7 +162,12 @@ for lab, spec in labs.items():
         and a["scope"].lower() in {group_id.lower(), container_id.lower()}
     )
     teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
-    check(number, f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}",
+    if callback:
+        teardown_want.append((CALLBACK_ROLE, "lab group"))
+    teardown_label = f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}"
+    if callback:
+        teardown_label = f"id-teardown holds Lab Teardown and {CALLBACK_ROLE} on {group_name} and Blob Data Contributor on {container}"
+    check(number, teardown_label,
           teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
     number += 1
 

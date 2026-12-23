@@ -1,6 +1,7 @@
 # id-labs applies the labs root (decisions 51 and 54). It signs in only
 # from the labs-apply environment, which waits for approval. Applied by
-# hand with this root. The grant condition is the same local as id-platform.
+# hand with this root. Its grant condition is the id-platform list plus
+# the callback URL role.
 
 resource "azurerm_user_assigned_identity" "labs" {
   name                = "id-labs"
@@ -86,6 +87,22 @@ resource "azurerm_role_assignment" "labs_role_admin" {
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
   condition_version                = "2.0"
-  condition                        = local.grant_condition
+  condition                        = local.labs_grant_condition
   description                      = "May grant only the allow-list, and only to app identities. Owner is not on the list."
+}
+
+# One action: read a Logic App trigger callback URL. Assigned on a lab
+# group only, and only when that lab sets callback_url_access.
+resource "azurerm_role_definition" "callback_url" {
+  name        = "Lab Callback URL (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "Read a Logic App trigger callback URL. Assigned on a lab resource group only."
+
+  permissions {
+    actions = [
+      "Microsoft.Logic/workflows/triggers/listCallbackUrl/action",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
 }

@@ -27,6 +27,7 @@ GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Storage Blob Data Contributor", "Cost Management Reader",
              "Log Analytics Reader", "Log Analytics Data Reader", "Monitoring Reader"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
+CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 LABS_VENDING_ROLE = f"Labs Vending ({SUFFIX})"
 LABS_VENDING_STATE_ROLE = f"Labs Vending State ({SUFFIX})"
 NOT_ACTIONS = {"Microsoft.Resources/subscriptions/resourceGroups/delete",
@@ -187,8 +188,16 @@ labs_condition = next((a.get("condition") or "" for a in assignments
                        if principals.get("id-labs")
                        and a["principalId"] == principals["id-labs"]
                        and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
-check(18, "id-labs role granting uses the same allow-list condition as id-platform",
-      labs_condition == condition and condition != "")
+labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE]
+              for r in (az("role", "definition", "list", "--name", n) or [])]
+labs_listed = {g.strip() for part in labs_condition.split("GuidEquals {")[1:]
+               for g in part.split("}")[0].split(",")}
+callback_guids = {r["name"] for r in (az("role", "definition", "list", "--name", CALLBACK_ROLE) or [])}
+check(18, "id-labs role granting is the platform allow-list plus the callback URL role, and only to app identities",
+      len(labs_guids) == 10 and labs_listed == set(labs_guids)
+      and labs_condition.count("'ServicePrincipal'") == 2
+      and "roleAssignments/write" in labs_condition and "roleAssignments/delete" in labs_condition
+      and callback_guids.isdisjoint(listed) and condition != "")
 
 labs_state_on_main = any(
     a["principalId"] == principals.get("id-labs")

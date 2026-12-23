@@ -22,4 +22,6 @@ module "lab" {
   lab_state_storage_account_id     = data.azurerm_storage_account.lab_state.id
   teardown_principal_id            = data.azurerm_user_assigned_identity.teardown.principal_id
   teardown_role_definition_id      = data.azurerm_role_definition.teardown.role_definition_resource_id
+  callback_url_access              = each.value.callback_url_access
+  callback_url_role_definition_id  = data.azurerm_role_definition.callback_url.role_definition_resource_id
 }

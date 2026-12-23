@@ -121,6 +121,29 @@ resource "azurerm_role_assignment" "teardown_group" {
   description                      = "Lab Teardown role on this lab group only."
 }
 
+# Decision 15: only a lab that sets the flag gets this one-action role.
+resource "azurerm_role_assignment" "plan_callback_url" {
+  count = var.callback_url_access ? 1 : 0
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_id               = var.callback_url_role_definition_id
+  principal_id                     = azurerm_user_assigned_identity.plan.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the lab plan identity read this lab's Logic App callback URL."
+}
+
+resource "azurerm_role_assignment" "teardown_callback_url" {
+  count = var.callback_url_access ? 1 : 0
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_id               = var.callback_url_role_definition_id
+  principal_id                     = var.teardown_principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets teardown read this lab's Logic App callback URL."
+}
+
 # Destroy has to write state, so teardown gets Contributor on this
 # container. Decision 16 said read and delete; this write is the extra.
 resource "azurerm_role_assignment" "teardown_state" {
