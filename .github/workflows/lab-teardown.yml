@@ -126,6 +126,34 @@ jobs:
           rm -f init.txt init.err
           echo "Initialized."
 
+      - name: Drop Logic App children from state
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
+        working-directory: infra/labs/${{ matrix.lab }}
+        run: |
+          set -euo pipefail
+          state_json="$RUNNER_TEMP/teardown-state.json"
+          show_err="$RUNNER_TEMP/teardown-state.err"
+          rm_err="$RUNNER_TEMP/teardown-state-rm.err"
+          trap 'rm -f "$state_json" "$show_err" "$rm_err" "$RUNNER_TEMP/teardown-addresses.txt"' EXIT
+          if ! terraform show -json >"$state_json" 2>"$show_err"; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors "$show_err"
+            exit 1
+          fi
+          rm -f "$show_err"
+          if ! python3 "$GITHUB_WORKSPACE/scripts/teardown-state.py" "$state_json" >"$RUNNER_TEMP/teardown-addresses.txt"; then
+            echo "Could not list Logic App children in state."
+            exit 1
+          fi
+          while IFS= read -r address || [ -n "$address" ]; do
+            [ -z "$address" ] && continue
+            echo "$address"
+            if ! terraform state rm "$address" > /dev/null 2>"$rm_err"; then
+              python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors "$rm_err"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/teardown-addresses.txt"
+          rm -f "$RUNNER_TEMP/teardown-addresses.txt"
+
       - name: Plan destroy
         if: steps.folder.outputs.present == 'true'
         working-directory: infra/labs/${{ matrix.lab }}
