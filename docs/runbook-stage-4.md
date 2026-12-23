@@ -100,6 +100,8 @@ The helper creates `lab-plan-<lab>` and `lab-apply-<lab>` and stores the client 
 
 ## 4. Teardown
 
+Before tearing down a lab, set its entry out of `infra/environments/management/lab-action-groups.auto.tfvars.json` by pull request and apply management first.
+
 ### a. Environment secret
 
 Needs Zeon's yes. Changes GitHub.

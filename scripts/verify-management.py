@@ -7,6 +7,7 @@ Side effects: none. Does not print subscription, tenant, client or principal ids
 or the alert email.
 """
 import json
+import pathlib
 import subprocess
 import sys
 
@@ -18,6 +19,10 @@ DIAGNOSTIC = f"diag-activity-{SUFFIX}"
 OLD_DIAGNOSTIC = "diag-cost-zeon01"
 ACTION_GROUP = f"ag-platform-{SUFFIX}"
 BUDGET = f"budget-platform-{SUFFIX}"
+LAB_GROUPS_FILE = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / "infra/environments/management/lab-action-groups.auto.tfvars.json"
+)
 TAGS = {"owner": "zeon", "project": "azure-landing-zone-pipeline"}
 LOG_CATEGORIES = {
     "administrative", "security", "servicehealth", "alert",
@@ -233,6 +238,59 @@ def note_destination(note):
     groups = note.get("contactGroups") or note.get("contact_groups") or []
     roles = note.get("contactRoles") or note.get("contact_roles") or []
     return bool(emails or groups or roles)
+
+
+def load_lab_action_groups():
+    """Return [(lab, group name), ...] or None if the file is unreadable."""
+    try:
+        data = json.loads(LAB_GROUPS_FILE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    entries = data.get("lab_action_groups") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return None
+    parsed = []
+    for entry in entries:
+        if not isinstance(entry, str) or entry.count("/") != 1:
+            return None
+        lab, name = entry.split("/", 1)
+        if not lab or not name:
+            return None
+        parsed.append((lab, name))
+    return parsed
+
+
+def contact_group_names(note):
+    groups = note.get("contactGroups") or note.get("contact_groups") or []
+    if not isinstance(groups, list):
+        return None
+    names = []
+    for item in groups:
+        if isinstance(item, str):
+            names.append(resource_name(item))
+        elif isinstance(item, dict):
+            names.append(resource_name(item.get("id") or item.get("actionGroupId") or ""))
+        else:
+            return None
+    return sorted(name for name in names if name)
+
+
+def budget_contact_groups_problem(budget, want_names):
+    if budget is None:
+        return "unreadable"
+    notes = budget_notifications(budget)
+    if not notes:
+        return "no notifications"
+    want = sorted(want_names)
+    for note in notes:
+        if note.get("enabled") is False:
+            continue
+        found = contact_group_names(note)
+        if found is None:
+            return "contact groups unreadable"
+        if found != want:
+            return "contact groups " + (", ".join(found) if found else "none")
+    return ""
 
 
 def budget_notifications(budget):
@@ -486,5 +544,33 @@ for number, expect in enumerate(POLICY_ASSIGNMENTS, start=8):
     else:
         label = f"{expect['name']} is {effect} at subscription scope and {tail}"
     check(number, label, problem == "", problem)
+
+lab_groups = load_lab_action_groups()
+missing_groups = []
+want_group_names = []
+if lab_groups is None:
+    groups_found = "list unreadable"
+    groups_ok = False
+else:
+    for lab, name in lab_groups:
+        want_group_names.append(name)
+        shown = az("monitor", "action-group", "show", "-g", f"rg-{lab}-{SUFFIX}", "-n", name)
+        if shown is None:
+            missing_groups.append(name)
+    groups_ok = not missing_groups
+    groups_found = ", ".join(missing_groups) if missing_groups else "none"
+check(12, "each listed lab action group exists",
+      groups_ok, groups_found)
+
+budget = None
+if budgets is not None:
+    budget = next((item for item in budgets if item.get("name") == BUDGET), None)
+contact_problem = (
+    "list unreadable" if lab_groups is None
+    else budget_contact_groups_problem(budget, want_group_names)
+)
+want_label = ", ".join(want_group_names) if want_group_names else "none"
+check(13, f"{BUDGET} notifications contact groups are {want_label}",
+      contact_problem == "", contact_problem)
 
 sys.exit(1 if failed else 0)

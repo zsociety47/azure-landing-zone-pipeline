@@ -20,6 +20,7 @@ resource "azurerm_consumption_budget_subscription" "platform" {
       operator       = "GreaterThanOrEqualTo"
       threshold_type = "Actual"
       contact_emails = [var.alert_email]
+      contact_groups = length(local.lab_action_group_ids) > 0 ? local.lab_action_group_ids : null
     }
   }
 
