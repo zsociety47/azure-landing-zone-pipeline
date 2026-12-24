@@ -234,7 +234,7 @@ resource "azurerm_application_insights_workbook" "cost" {
             let packed = '{DailyCost}';
             let rows = iff(isempty(packed), dynamic([]), todynamic(strcat('[', replace_string(packed, '|', ','), ']')));
             let n = array_length(rows);
-            range i = 0 to iff(n == 0, 0, n - 1) step 1
+            range i from 0 to iff(n == 0, 0, n - 1) step 1
             | where n > 0
             | extend row = rows[i]
             | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), Currency = tostring(row[2])
