@@ -32,43 +32,42 @@ locals {
     let n = array_length(rows);
   QUERY
 
+  spend_no_data_message = "No cost data to show. The cost query may have failed; wait a minute and refresh."
+
   spend_by_service_query = <<-QUERY
     ${local.daily_cost_rows}
-    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    range i from 0 to iff(n == 0, 0, n - 1) step 1
     | where n > 0
     | extend row = rows[i]
     | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ServiceName = tostring(row[2]), Currency = tostring(row[4])
     | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
     | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
     | summarize Cost = sum(Cost) by ServiceName, Currency
-    | order by Cost desc;
-    union (print Message = 'The DailyCost query failed. Spend by service cannot be shown.' | where failed), (spend | where failed == false)
+    | order by Cost desc
   QUERY
 
   spend_by_rg_query = <<-QUERY
     ${local.daily_cost_rows}
-    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    range i from 0 to iff(n == 0, 0, n - 1) step 1
     | where n > 0
     | extend row = rows[i]
     | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ResourceGroupName = tostring(row[3]), Currency = tostring(row[4])
     | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
     | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
     | summarize Cost = sum(Cost) by ResourceGroupName, Currency
-    | order by Cost desc;
-    union (print Message = 'The DailyCost query failed. Spend by resource group cannot be shown.' | where failed), (spend | where failed == false)
+    | order by Cost desc
   QUERY
 
   spend_by_week_query = <<-QUERY
     ${local.daily_cost_rows}
-    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    range i from 0 to iff(n == 0, 0, n - 1) step 1
     | where n > 0
     | extend row = rows[i]
     | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), Currency = tostring(row[4])
     | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
     | extend WeekStart = startofweek(Day)
     | summarize Cost = sum(Cost) by WeekStart, Currency
-    | order by WeekStart asc;
-    union (print Message = 'The DailyCost query failed. Spend by week cannot be shown.' | where failed), (spend | where failed == false)
+    | order by WeekStart asc
   QUERY
 }
 
@@ -193,11 +192,12 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 3
         name = "query-service"
         content = {
-          version      = "KqlItem/1.0"
-          query        = local.spend_by_service_query
-          size         = 0
-          queryType    = 0
-          resourceType = "microsoft.operationalinsights/workspaces"
+          version       = "KqlItem/1.0"
+          query         = local.spend_by_service_query
+          size          = 0
+          queryType     = 0
+          resourceType  = "microsoft.operationalinsights/workspaces"
+          noDataMessage = local.spend_no_data_message
           crossComponentResources = [
             local.workspace_id
           ]
@@ -215,11 +215,12 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 3
         name = "query-rg"
         content = {
-          version      = "KqlItem/1.0"
-          query        = local.spend_by_rg_query
-          size         = 0
-          queryType    = 0
-          resourceType = "microsoft.operationalinsights/workspaces"
+          version       = "KqlItem/1.0"
+          query         = local.spend_by_rg_query
+          size          = 0
+          queryType     = 0
+          resourceType  = "microsoft.operationalinsights/workspaces"
+          noDataMessage = local.spend_no_data_message
           crossComponentResources = [
             local.workspace_id
           ]
@@ -237,11 +238,12 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 3
         name = "query-week"
         content = {
-          version      = "KqlItem/1.0"
-          query        = local.spend_by_week_query
-          size         = 0
-          queryType    = 0
-          resourceType = "microsoft.operationalinsights/workspaces"
+          version       = "KqlItem/1.0"
+          query         = local.spend_by_week_query
+          size          = 0
+          queryType     = 0
+          resourceType  = "microsoft.operationalinsights/workspaces"
+          noDataMessage = local.spend_no_data_message
           crossComponentResources = [
             local.workspace_id
           ]
