@@ -26,7 +26,7 @@ locals {
         AzureActivity
         | where TimeGenerated >= startofmonth(now())
         | where CategoryValue == "Administrative"
-        | where ActivityStatusValue == "Succeeded"
+        | where ActivityStatusValue in ("Success", "Succeeded")
         | where OperationNameValue endswith "/write" or OperationNameValue endswith "/delete"
         | summarize TimeGenerated = max(TimeGenerated),
                     OperationNameValue = take_any(OperationNameValue),
