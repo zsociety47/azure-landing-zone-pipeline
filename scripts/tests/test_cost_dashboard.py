@@ -42,6 +42,8 @@ class CostDashboardTest(unittest.TestCase):
         self.assertIn("multiSelect        = true", WORKBOOK)
         self.assertIn("{DailyCost}", WORKBOOK)
         self.assertNotIn("exportParameterName", WORKBOOK)
+        self.assertIn("range i from 0 to iff(n == 0, 0, n - 1) step 1", WORKBOOK)
+        self.assertNotIn("range i = 0 to", WORKBOOK)
 
 
 if __name__ == "__main__":
