@@ -130,6 +130,18 @@ resource "azurerm_role_assignment" "uami_workspace" {
   description                      = "Allow-listed workspace role for the lab runtime identity."
 }
 
+# A lab that lists group roles gets them on rg-<name>-<suffix> only.
+resource "azurerm_role_assignment" "uami_group" {
+  for_each = var.group_roles
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_name             = each.value
+  principal_id                     = azurerm_user_assigned_identity.uami.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Allow-listed group role for the lab runtime identity."
+}
+
 resource "azurerm_role_assignment" "teardown_group" {
   scope                            = azurerm_resource_group.lab.id
   role_definition_id               = var.teardown_role_definition_id

@@ -34,6 +34,7 @@ variable "subscription_roles" {
         "Contributor",
         "Storage Blob Data Reader",
         "Storage Blob Data Contributor",
+        "Storage Blob Data Owner",
         "Cost Management Reader",
         "Log Analytics Reader",
         "Log Analytics Data Reader",
@@ -57,6 +58,7 @@ variable "workspace_roles" {
         "Contributor",
         "Storage Blob Data Reader",
         "Storage Blob Data Contributor",
+        "Storage Blob Data Owner",
         "Cost Management Reader",
         "Log Analytics Reader",
         "Log Analytics Data Reader",
@@ -64,6 +66,30 @@ variable "workspace_roles" {
       ], role)
     ])
     error_message = "Each workspace role must be on the allow-list that matches grantable_role_names."
+  }
+}
+
+variable "group_roles" {
+  description = "Roles for uami-<name> on this lab resource group only."
+  type        = set(string)
+  default     = []
+
+  # Same allow-list as subscription_roles. The lab group is the extra limit.
+  validation {
+    condition = alltrue([
+      for role in var.group_roles : contains([
+        "Reader",
+        "Contributor",
+        "Storage Blob Data Reader",
+        "Storage Blob Data Contributor",
+        "Storage Blob Data Owner",
+        "Cost Management Reader",
+        "Log Analytics Reader",
+        "Log Analytics Data Reader",
+        "Monitoring Reader",
+      ], role)
+    ])
+    error_message = "Each group role must be on the allow-list that matches grantable_role_names."
   }
 }
 
