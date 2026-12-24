@@ -16,8 +16,8 @@ locals {
     type      = "ActualCost"
     timeframe = "Custom"
     timePeriod = {
-      from = "{SpendRange:start}"
-      to   = "{SpendRange:end}"
+      from = "{SpendRange:startISO}"
+      to   = "{SpendRange:endISO}"
     }
     dataset = {
       granularity = "None"
@@ -98,6 +98,50 @@ resource "azurerm_application_insights_workbook" "cost" {
                   { durationMs = 2419200000 }
                 ]
               }
+            },
+            {
+              # Hidden ARM query. Multi-select with every row selected so
+              # the weekly KQL has the daily costs on first open, with no click.
+              id                 = "a1b2c3d4-1111-4aaa-8bbb-000000000003"
+              version            = "KqlParameterItem/1.0"
+              name               = "DailyCost"
+              type               = 2
+              isRequired         = false
+              multiSelect        = true
+              quote              = ""
+              delimiter          = "|"
+              isHiddenWhenLocked = true
+              query = jsonencode(merge(local.workbook_arm_query, {
+                data = jsonencode({
+                  type      = "ActualCost"
+                  timeframe = "Custom"
+                  timePeriod = {
+                    from = "{WeekRange:startISO}"
+                    to   = "{WeekRange:endISO}"
+                  }
+                  dataset = {
+                    granularity = "Daily"
+                    aggregation = {
+                      totalCost = {
+                        name     = "Cost"
+                        function = "Sum"
+                      }
+                    }
+                  }
+                })
+                transformers = [{
+                  type = "jsonpath"
+                  settings = {
+                    tablePath = "$.properties.rows[*]"
+                    columns = [
+                      { columnid = "value", path = "$" },
+                      { columnid = "label", path = "$[1]" },
+                      { columnid = "selected", path = "$[1]" }
+                    ]
+                  }
+                }]
+              }))
+              queryType = 12
             }
           ]
         }
@@ -126,9 +170,9 @@ resource "azurerm_application_insights_workbook" "cost" {
               settings = {
                 tablePath = "$.properties.rows[*]"
                 columns = [
-                  { id = "Cost", path = "$[0]" },
-                  { id = "ServiceName", path = "$[1]" },
-                  { id = "Currency", path = "$[2]" }
+                  { columnid = "Cost", path = "$[0]" },
+                  { columnid = "ServiceName", path = "$[1]" },
+                  { columnid = "Currency", path = "$[2]" }
                 ]
               }
             }]
@@ -162,9 +206,9 @@ resource "azurerm_application_insights_workbook" "cost" {
               settings = {
                 tablePath = "$.properties.rows[*]"
                 columns = [
-                  { id = "Cost", path = "$[0]" },
-                  { id = "ResourceGroupName", path = "$[1]" },
-                  { id = "Currency", path = "$[2]" }
+                  { columnid = "Cost", path = "$[0]" },
+                  { columnid = "ResourceGroupName", path = "$[1]" },
+                  { columnid = "Currency", path = "$[2]" }
                 ]
               }
             }]
@@ -183,44 +227,12 @@ resource "azurerm_application_insights_workbook" "cost" {
       },
       {
         type = 3
-        name = "query-daily"
-        content = {
-          version = "KqlItem/1.0"
-          query = jsonencode(merge(local.workbook_arm_query, {
-            data = jsonencode({
-              type      = "ActualCost"
-              timeframe = "Custom"
-              timePeriod = {
-                from = "{WeekRange:start}"
-                to   = "{WeekRange:end}"
-              }
-              dataset = {
-                granularity = "Daily"
-                aggregation = {
-                  totalCost = {
-                    name     = "Cost"
-                    function = "Sum"
-                  }
-                }
-              }
-            })
-            transformers = []
-          }))
-          size                = 0
-          queryType           = 12
-          visualization       = "table"
-          exportParameterName = "DailyCost"
-          exportDefaultValue  = "{}"
-        }
-      },
-      {
-        type = 3
         name = "query-week"
         content = {
           version      = "KqlItem/1.0"
           query        = <<-QUERY
-            let payload = todynamic("{DailyCost:escapejson}");
-            let rows = iff(isnull(payload.properties.rows), dynamic([]), payload.properties.rows);
+            let packed = '{DailyCost}';
+            let rows = iff(isempty(packed), dynamic([]), todynamic(strcat('[', replace_string(packed, '|', ','), ']')));
             let n = array_length(rows);
             range i = 0 to iff(n == 0, 0, n - 1) step 1
             | where n > 0
