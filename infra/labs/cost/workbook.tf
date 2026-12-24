@@ -41,7 +41,7 @@ locals {
     | extend row = rows[i]
     | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ServiceName = tostring(row[2]), Currency = tostring(row[4])
     | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
-    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
+    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day < startofday(todatetime('{SpendRange:endISO}'))
     | summarize Cost = sum(Cost) by ServiceName, Currency
     | order by Cost desc
   QUERY
@@ -53,7 +53,7 @@ locals {
     | extend row = rows[i]
     | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ResourceGroupName = tostring(row[3]), Currency = tostring(row[4])
     | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
-    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
+    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day < startofday(todatetime('{SpendRange:endISO}'))
     | summarize Cost = sum(Cost) by ResourceGroupName, Currency
     | order by Cost desc
   QUERY
@@ -185,7 +185,7 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 1
         name = "title-service"
         content = {
-          json = "## Spend by service"
+          json = "## Spend by service\n\nFull days, ending yesterday (UTC)."
         }
       },
       {
@@ -208,7 +208,7 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 1
         name = "title-rg"
         content = {
-          json = "## Spend by resource group"
+          json = "## Spend by resource group\n\nFull days, ending yesterday (UTC)."
         }
       },
       {

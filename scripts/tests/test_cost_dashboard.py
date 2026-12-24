@@ -67,6 +67,16 @@ class CostDashboardTest(unittest.TestCase):
         self.assertIn("row[3]", WORKBOOK)
         self.assertIn("row[4]", WORKBOOK)
 
+    def test_service_and_rg_use_full_days_ending_yesterday(self):
+        new_filter = "Day >= startofday(todatetime('{SpendRange:startISO}')) and Day < startofday(todatetime('{SpendRange:endISO}'))"
+        self.assertEqual(WORKBOOK.count(new_filter), 2)
+        self.assertNotIn("Day <= endofday(todatetime('{SpendRange:endISO}'))", WORKBOOK)
+        self.assertIn("## Spend by service\\n\\nFull days, ending yesterday (UTC).", WORKBOOK)
+        self.assertIn("## Spend by resource group\\n\\nFull days, ending yesterday (UTC).", WORKBOOK)
+        self.assertIn('json = "## Spend by week"', WORKBOOK)
+        week_query = WORKBOOK.split("spend_by_week_query")[1].split("QUERY")[1]
+        self.assertNotIn("{SpendRange:startISO}", week_query)
+
 
 if __name__ == "__main__":
     unittest.main()
