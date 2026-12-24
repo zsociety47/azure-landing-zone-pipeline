@@ -16,11 +16,13 @@ locals {
 
   # AzureActivity columns from the Microsoft table reference:
   # TimeGenerated, CategoryValue, ActivityStatusValue, OperationNameValue,
-  # Resource, OperationId. Caller, claims, ResourceId, and SubscriptionId
-  # stay out of the result.
-  # One row per OperationId, because one write or delete can emit several
-  # status events. print always returns one row, so a quiet month still
-  # has a total of 0.
+  # CorrelationId, _ResourceId. Caller, claims, ResourceId, SubscriptionId,
+  # and _ResourceId itself stay out of the result.
+  # In this workspace OperationId and Resource were empty, so one write or
+  # delete is one CorrelationId + OperationNameValue + resource name.
+  # The name is the last segment of _ResourceId. A subscription-only id
+  # becomes "(subscription)" so the subscription id never reaches the email.
+  # print always returns one row, so a quiet month still has a total of 0.
   changes_query = <<-QUERY
     let changes =
         AzureActivity
@@ -28,10 +30,9 @@ locals {
         | where CategoryValue == "Administrative"
         | where ActivityStatusValue in ("Success", "Succeeded")
         | where OperationNameValue endswith "/write" or OperationNameValue endswith "/delete"
-        | summarize TimeGenerated = max(TimeGenerated),
-                    OperationNameValue = take_any(OperationNameValue),
-                    Resource = take_any(Resource)
-            by OperationId;
+        | extend ResourceIdParts = split(_ResourceId, "/")
+        | extend Resource = iff(array_length(ResourceIdParts) <= 3 or isempty(tostring(ResourceIdParts[(-1)])), "(subscription)", tostring(ResourceIdParts[(-1)]))
+        | summarize TimeGenerated = max(TimeGenerated) by CorrelationId, OperationNameValue, Resource;
     let recent =
         changes
         | top 10 by TimeGenerated desc
