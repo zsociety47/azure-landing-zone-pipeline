@@ -22,6 +22,9 @@ locals {
   # becomes "(subscription)" so the subscription id never reaches the email.
   # Recent is a list of objects (time, operation, resource), not a flat string.
   # print always returns one row, so a quiet month still has a total of 0.
+  # `time` is a Kusto Query Language type keyword, so the projected column
+  # is changedAt. Live test 24 Dec 2026: `project time = TimeGenerated`
+  # failed with SyntaxError SYN0002.
   changes_query = <<-QUERY
     let changes =
         AzureActivity
@@ -35,8 +38,8 @@ locals {
     let recent =
         changes
         | top 10 by TimeGenerated desc
-        | project time = TimeGenerated, operation = OperationNameValue, resource = Resource;
+        | project changedAt = TimeGenerated, operation = OperationNameValue, resource = Resource;
     print Total = toscalar(changes | count),
-          Recent = todynamic(toscalar(recent | summarize make_list(pack("time", time, "operation", operation, "resource", resource))))
+          Recent = todynamic(toscalar(recent | summarize make_list(pack("time", changedAt, "operation", operation, "resource", resource))))
   QUERY
 }

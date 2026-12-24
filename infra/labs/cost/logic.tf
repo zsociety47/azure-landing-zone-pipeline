@@ -209,6 +209,8 @@ resource "azurerm_logic_app_action_custom" "table_cost" {
 
 # When uses Eastern Standard Time, the Logic Apps zone name for America/New_York.
 # https://learn.microsoft.com/en-us/azure/logic-apps/expression-functions-reference
+# Live test 24 Dec 2026: the query API returns Recent as a JSON string,
+# not an array. json() parses that string. An empty cell becomes [].
 resource "azurerm_logic_app_action_custom" "select_changes" {
   name         = "Select_changes"
   logic_app_id = azurerm_logic_app_workflow.cost.id
@@ -220,7 +222,7 @@ resource "azurerm_logic_app_action_custom" "select_changes" {
   body = jsonencode({
     type = "Select"
     inputs = {
-      from = "@coalesce(body('Query_changes')?['tables']?[0]?['rows']?[0]?[1], json('[]'))"
+      from = "@if(empty(body('Query_changes')?['tables']?[0]?['rows']?[0]?[1]), json('[]'), json(body('Query_changes')?['tables']?[0]?['rows']?[0]?[1]))"
       select = {
         When     = "@convertTimeZone(item()?['time'], 'UTC', 'Eastern Standard Time', 'MMM d, h:mm tt')"
         What     = "@concat(if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'workflows'), 'Logic App', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'budgets'), 'Budget', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'actiongroups'), 'Action group', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'metricalerts'), 'Alert', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'roleassignments'), 'Permission', split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)]))))), ' ', if(endsWith(toLower(string(item()?['operation'])), '/delete'), 'deleted', 'created or updated'))"
