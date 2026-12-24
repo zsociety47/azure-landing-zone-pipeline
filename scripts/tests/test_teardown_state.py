@@ -204,6 +204,47 @@ class TeardownStateTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out, "")
 
+    def test_second_workflow_children_are_dropped(self):
+        daily_id = WORKFLOW_ID.replace("logic-cost", "logic-cost-daily")
+        path = write_state({
+            "values": {
+                "root_module": {
+                    "resources": [
+                        resource(
+                            "azurerm_logic_app_workflow.cost",
+                            "azurerm_logic_app_workflow",
+                            {"id": WORKFLOW_ID},
+                        ),
+                        resource(
+                            "azurerm_logic_app_workflow.daily",
+                            "azurerm_logic_app_workflow",
+                            {"id": daily_id},
+                        ),
+                        resource(
+                            "azurerm_logic_app_trigger_recurrence.daily",
+                            "azurerm_logic_app_trigger_recurrence",
+                            {"logic_app_id": daily_id},
+                        ),
+                        resource(
+                            "azurerm_logic_app_action_custom.query_last7",
+                            "azurerm_logic_app_action_custom",
+                            {"logic_app_id": daily_id},
+                        ),
+                    ]
+                }
+            }
+        })
+        code, out = run_main(path)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "azurerm_logic_app_action_custom.query_last7",
+                "azurerm_logic_app_trigger_recurrence.daily",
+            ],
+        )
+        self.assertNotIn(daily_id, out)
+
 
 if __name__ == "__main__":
     unittest.main()

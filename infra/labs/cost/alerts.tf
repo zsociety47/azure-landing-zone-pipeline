@@ -39,3 +39,26 @@ resource "azurerm_monitor_metric_alert" "logic_failed" {
 
   tags = local.tags
 }
+
+# Same failed-run watch as logic-cost, on the daily workflow.
+resource "azurerm_monitor_metric_alert" "logic_daily_failed" {
+  name                = "alert-logic-cost-daily-failed"
+  resource_group_name = data.azurerm_resource_group.lab.name
+  scopes              = [azurerm_logic_app_workflow.daily.id]
+  description         = "logic-cost-daily had a failed run."
+  severity            = 3
+
+  criteria {
+    metric_namespace = "Microsoft.Logic/workflows"
+    metric_name      = "RunsFailed"
+    aggregation      = "Total"
+    operator         = "GreaterThan"
+    threshold        = 0
+  }
+
+  action {
+    action_group_id = local.platform_action_group_id
+  }
+
+  tags = local.tags
+}

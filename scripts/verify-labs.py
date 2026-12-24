@@ -25,6 +25,14 @@ CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
 KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
+COST_UP_NAMES = (
+    "logic-cost",
+    "logic-cost-daily",
+    "ag-cost-logic",
+    "alert-logic-cost-failed",
+    "alert-logic-cost-daily-failed",
+)
+WORKBOOK_TYPE = "microsoft.insights/workbooks"
 
 failed = False
 
@@ -50,6 +58,22 @@ def load_labs():
         return None
     labs = data.get("labs")
     return labs if isinstance(labs, dict) else None
+
+
+def cost_lab_state(resources):
+    """Return whether the cost lab is up, down, or only partly applied."""
+    names = {item.get("name") for item in resources if item.get("name")}
+    workbook_count = sum(
+        1 for item in resources
+        if (item.get("type") or "").lower() == WORKBOOK_TYPE
+    )
+    present = [name for name in COST_UP_NAMES if name in names]
+    if not present and workbook_count == 0:
+        return "down", {"missing": [], "workbooks": 0}
+    missing = [name for name in COST_UP_NAMES if name not in names]
+    if missing or workbook_count != 1:
+        return "partial", {"missing": missing, "workbooks": workbook_count}
+    return "up", {"missing": [], "workbooks": 1}
 
 
 def uami_role_wants(spec):
@@ -215,6 +239,17 @@ def main():
         check(number, teardown_label,
               teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
         number += 1
+
+        if lab == "cost":
+            resources = az("resource", "list", "-g", group_name) or []
+            state, found = cost_lab_state(resources)
+            check(
+                number,
+                "cost lab Logic Apps, alerts, and workbook are all present or all gone",
+                state in {"up", "down"},
+                found if state == "partial" else state,
+            )
+            number += 1
 
     allowed = set(KEEP_GROUPS)
     allowed.update(f"rg-{lab}-{SUFFIX}" for lab in labs)

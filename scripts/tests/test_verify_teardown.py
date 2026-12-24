@@ -58,6 +58,36 @@ class VerifyTeardownTest(unittest.TestCase):
         self.assertNotIn("run.stderr", SOURCE)
         self.assertNotIn("print(run.stderr", SOURCE)
 
+    def test_leftover_daily_logic_app_fails_check_2(self):
+        def fake_az(*args):
+            if args[:2] == ("account", "show"):
+                return {"id": "example"}
+            if args[:2] == ("group", "show"):
+                return {
+                    "name": "rg-cost-zeon01",
+                    "tags": {
+                        "owner": "zeon",
+                        "project": "azure-landing-zone-pipeline",
+                        "expires-on": "2027-01-31",
+                    },
+                }
+            if args[:2] == ("resource", "list"):
+                return [
+                    {"name": "id-plan-cost"},
+                    {"name": "id-workload-cost"},
+                    {"name": "uami-cost"},
+                    {"name": "logic-cost-daily"},
+                ]
+            return {"name": "present"}
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "cost"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("02  rg-cost-zeon01 contains exactly the three vended identities, with no Logic App, alert, or workbook left: FAIL", output)
+        self.assertIn("logic-cost-daily", output)
+
 
 if __name__ == "__main__":
     unittest.main()
