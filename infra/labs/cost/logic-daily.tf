@@ -323,14 +323,14 @@ resource "azurerm_logic_app_action_custom" "join_services" {
       }
       Compose_last7_cost = {
         type   = "Compose"
-        inputs = "@if(empty(body('Filter_last7')), 0, float(first(body('Filter_last7'))?['Cost']))"
+        inputs = "@float(coalesce(first(body('Filter_last7'))?['Cost'], 0))"
         runAfter = {
           Filter_prev7 = ["Succeeded"]
         }
       }
       Compose_prev7_cost = {
         type   = "Compose"
-        inputs = "@if(empty(body('Filter_prev7')), 0, float(first(body('Filter_prev7'))?['Cost']))"
+        inputs = "@float(coalesce(first(body('Filter_prev7'))?['Cost'], 0))"
         runAfter = {
           Compose_last7_cost = ["Succeeded"]
         }
@@ -352,20 +352,20 @@ resource "azurerm_logic_app_action_custom" "join_services" {
         }
       }
       Add_last7_total = {
-        type = "SetVariable"
+        type = "IncrementVariable"
         inputs = {
           name  = "Last7Total"
-          value = "@add(float(variables('Last7Total')), float(outputs('Compose_last7_cost')))"
+          value = "@float(outputs('Compose_last7_cost'))"
         }
         runAfter = {
           Append_compare_row = ["Succeeded"]
         }
       }
       Add_prev7_total = {
-        type = "SetVariable"
+        type = "IncrementVariable"
         inputs = {
           name  = "Prev7Total"
-          value = "@add(float(variables('Prev7Total')), float(outputs('Compose_prev7_cost')))"
+          value = "@float(outputs('Compose_prev7_cost'))"
         }
         runAfter = {
           Add_last7_total = ["Succeeded"]
@@ -374,6 +374,11 @@ resource "azurerm_logic_app_action_custom" "join_services" {
     }
     runAfter = {
       Initialize_compare = ["Succeeded"]
+    }
+    runtimeConfiguration = {
+      concurrency = {
+        repetitions = 1
+      }
     }
   })
 }
@@ -418,9 +423,9 @@ resource "azurerm_logic_app_action_custom" "select_compare" {
       from = "@variables('CompareRows')"
       select = {
         Service       = "@item()?['Service']"
-        Last7Days     = "@if(less(float(item()?['Last7']), 0.01), if(less(float(item()?['Last7']), 0), concat('-', if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency'])))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency'])))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), concat('$', formatNumber(float(item()?['Last7']), '0.00')), concat(formatNumber(float(item()?['Last7']), '0.00'), ' ', string(item()?['Currency']))))"
-        Previous7Days = "@if(less(float(item()?['Previous7']), 0.01), if(less(float(item()?['Previous7']), 0), concat('-', if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency'])))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency'])))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), concat('$', formatNumber(float(item()?['Previous7']), '0.00')), concat(formatNumber(float(item()?['Previous7']), '0.00'), ' ', string(item()?['Currency']))))"
-        Change        = "@if(less(float(item()?['Change']), 0), concat('-', if(less(abs(float(item()?['Change'])), 0.01), if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency']))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), concat('$', formatNumber(abs(float(item()?['Change'])), '0.00')), concat(formatNumber(abs(float(item()?['Change'])), '0.00'), ' ', string(item()?['Currency']))))), if(less(float(item()?['Change']), 0.01), if(equals(toUpper(string(item()?['Currency'])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?['Currency']))), if(equals(toUpper(string(item()?['Currency'])), 'USD'), concat('$', formatNumber(float(item()?['Change']), '0.00')), concat(formatNumber(float(item()?['Change']), '0.00'), ' ', string(item()?['Currency'])))))"
+        Last7Days     = "@${local.format_money_last7}"
+        Previous7Days = "@${local.format_money_prev7}"
+        Change        = "@${local.format_money_change}"
       }
     }
     runAfter = {
