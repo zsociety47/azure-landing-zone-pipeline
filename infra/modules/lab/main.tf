@@ -15,6 +15,7 @@ locals {
   platform_resource_group_name = "rg-platform-${var.name_suffix}"
   platform_action_group_id     = "/subscriptions/${var.subscription_id}/resourceGroups/${local.platform_resource_group_name}/providers/microsoft.insights/actionGroups/ag-platform-${var.name_suffix}"
   outlook_connection_id        = "/subscriptions/${var.subscription_id}/resourceGroups/${local.platform_resource_group_name}/providers/Microsoft.Web/connections/outlook-platform-${var.name_suffix}"
+  platform_workspace_id        = "/subscriptions/${var.subscription_id}/resourceGroups/${local.platform_resource_group_name}/providers/Microsoft.OperationalInsights/workspaces/log-platform-${var.name_suffix}"
 }
 
 resource "azurerm_resource_group" "lab" {
@@ -114,6 +115,19 @@ resource "azurerm_role_assignment" "uami_subscription" {
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
   description                      = "Allow-listed subscription role for the lab runtime identity."
+}
+
+# Decision 57: a lab that lists workspace roles gets them on
+# log-platform-<suffix> only. The workspace id is built from names.
+resource "azurerm_role_assignment" "uami_workspace" {
+  for_each = var.workspace_roles
+
+  scope                            = local.platform_workspace_id
+  role_definition_name             = each.value
+  principal_id                     = azurerm_user_assigned_identity.uami.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Allow-listed workspace role for the lab runtime identity."
 }
 
 resource "azurerm_role_assignment" "teardown_group" {

@@ -67,6 +67,21 @@ class TeardownStateTest(unittest.TestCase):
                             "azurerm_logic_app_action_custom",
                             {"logic_app_id": WORKFLOW_ID},
                         ),
+                        resource(
+                            "azurerm_logic_app_action_custom.read_workspace",
+                            "azurerm_logic_app_action_custom",
+                            {"logic_app_id": WORKFLOW_ID},
+                        ),
+                        resource(
+                            "azurerm_logic_app_action_custom.query_changes",
+                            "azurerm_logic_app_action_custom",
+                            {"logic_app_id": WORKFLOW_ID},
+                        ),
+                        resource(
+                            "azurerm_logic_app_action_custom.send_email",
+                            "azurerm_logic_app_action_custom",
+                            {"logic_app_id": WORKFLOW_ID},
+                        ),
                     ]
                 }
             }
@@ -76,7 +91,10 @@ class TeardownStateTest(unittest.TestCase):
         self.assertEqual(
             out.splitlines(),
             [
+                "azurerm_logic_app_action_custom.query_changes",
                 "azurerm_logic_app_action_custom.query_cost",
+                "azurerm_logic_app_action_custom.read_workspace",
+                "azurerm_logic_app_action_custom.send_email",
                 "azurerm_logic_app_trigger_http_request.budget_alert",
             ],
         )

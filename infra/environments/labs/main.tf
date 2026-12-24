@@ -13,6 +13,7 @@ module "lab" {
   name                              = each.key
   expires_on                        = each.value.expires_on
   subscription_roles                = each.value.subscription_roles
+  workspace_roles                   = each.value.workspace_roles
   location                          = var.location
   name_suffix                       = var.name_suffix
   owner                             = var.owner

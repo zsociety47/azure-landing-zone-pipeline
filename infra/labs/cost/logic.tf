@@ -49,7 +49,7 @@ resource "azurerm_logic_app_action_custom" "query_cost" {
     type = "Http"
     inputs = {
       method = "POST"
-      uri    = "https://management.azure.com/subscriptions/@{split(coalesce(triggerBody()?['data']?['alertContext']?['AlertData']?['Scope'], triggerBody()?['data']?['essentials']?['alertTargetIDs']?[0]), '/')[2]}/providers/Microsoft.CostManagement/query?api-version=2023-03-01"
+      uri    = "https://management.azure.com/subscriptions/@{${local.subscription_from_alert}}/providers/Microsoft.CostManagement/query?api-version=2023-03-01"
       headers = {
         "Content-Type" = "application/json"
       }
@@ -88,12 +88,75 @@ resource "azurerm_logic_app_action_custom" "query_cost" {
   })
 }
 
+# The query API needs the workspace GUID (customerId). Plan identities
+# cannot read rg-platform-zeon01, so this reads it at run time.
+# Log Analytics Data Reader includes Microsoft.OperationalInsights/workspaces/read.
+# Workspace GET: https://learn.microsoft.com/en-us/rest/api/loganalytics/workspaces/get
+resource "azurerm_logic_app_action_custom" "read_workspace" {
+  name         = "Read_workspace"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  body = jsonencode({
+    type = "Http"
+    inputs = {
+      method = "GET"
+      uri    = "https://management.azure.com/subscriptions/@{${local.subscription_from_alert}}/resourceGroups/${var.platform_resource_group_name}/providers/Microsoft.OperationalInsights/workspaces/log-platform-${var.name_suffix}?api-version=2026-03-01"
+      authentication = {
+        type     = "ManagedServiceIdentity"
+        audience = "https://management.azure.com/"
+        identity = data.azurerm_user_assigned_identity.cost.id
+      }
+    }
+    runAfter = {}
+  })
+}
+
+# Logs query API, current public host and audience:
+# https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/access-api
+# https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/overview
+# POST https://api.loganalytics.azure.com/v1/workspaces/{workspaceId}/query
+# Token audience: https://api.loganalytics.azure.com
+# api.loganalytics.io is still supported. An earlier cost dashboard in this
+# portfolio got AADSTS500011 with the azure.com audience; that is not proven
+# here. If the first run fails that way, switch host and audience together.
+resource "azurerm_logic_app_action_custom" "query_changes" {
+  name         = "Query_changes"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  depends_on = [
+    azurerm_logic_app_action_custom.read_workspace,
+  ]
+
+  body = jsonencode({
+    type = "Http"
+    inputs = {
+      method = "POST"
+      uri    = "https://api.loganalytics.azure.com/v1/workspaces/@{body('Read_workspace')?['properties']?['customerId']}/query"
+      headers = {
+        "Content-Type" = "application/json"
+      }
+      authentication = {
+        type     = "ManagedServiceIdentity"
+        audience = "https://api.loganalytics.azure.com"
+        identity = data.azurerm_user_assigned_identity.cost.id
+      }
+      body = {
+        query = local.changes_query
+      }
+    }
+    runAfter = {
+      Read_workspace = ["Succeeded"]
+    }
+  })
+}
+
 resource "azurerm_logic_app_action_custom" "send_email" {
   name         = "Send_an_email_(V2)"
   logic_app_id = azurerm_logic_app_workflow.cost.id
 
   depends_on = [
     azurerm_logic_app_action_custom.query_cost,
+    azurerm_logic_app_action_custom.query_changes,
   ]
 
   body = jsonencode({
@@ -116,12 +179,19 @@ resource "azurerm_logic_app_action_custom" "send_email" {
           local.cost_text,
           "</pre>",
           "<p>Cost data can lag up to a day.</p>",
+          "<p>Successful writes and deletes since the 1st. Logs can lag a few minutes.</p>",
+          "<pre>",
+          local.changes_text,
+          "</pre>",
           "<p>as of @{utcNow()}</p>",
         ])
       }
     }
+    # Zeon, 24 Dec: wait until both queries succeed. If the log query
+    # fails, the run fails and the failed-run alert fires. No email.
     runAfter = {
-      Query_cost = ["Succeeded"]
+      Query_cost    = ["Succeeded"]
+      Query_changes = ["Succeeded"]
     }
   })
 }

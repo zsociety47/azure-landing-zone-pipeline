@@ -89,6 +89,7 @@ variable "labs" {
   type = map(object({
     expires_on          = string
     subscription_roles  = optional(set(string), [])
+    workspace_roles     = optional(set(string), [])
     callback_url_access = optional(bool, false)
     platform_links      = optional(bool, false)
   }))

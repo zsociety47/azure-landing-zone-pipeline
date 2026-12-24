@@ -44,6 +44,29 @@ variable "subscription_roles" {
   }
 }
 
+variable "workspace_roles" {
+  description = "Roles for uami-<name> on the platform Log Analytics workspace only."
+  type        = set(string)
+  default     = []
+
+  # Same allow-list as subscription_roles. The workspace scope is the extra limit.
+  validation {
+    condition = alltrue([
+      for role in var.workspace_roles : contains([
+        "Reader",
+        "Contributor",
+        "Storage Blob Data Reader",
+        "Storage Blob Data Contributor",
+        "Cost Management Reader",
+        "Log Analytics Reader",
+        "Log Analytics Data Reader",
+        "Monitoring Reader",
+      ], role)
+    ])
+    error_message = "Each workspace role must be on the allow-list that matches grantable_role_names."
+  }
+}
+
 variable "location" {
   description = "Azure region for the lab resource group and its identities."
   type        = string

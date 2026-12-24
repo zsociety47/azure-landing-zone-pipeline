@@ -59,9 +59,10 @@ box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
          "-n", container, "-g", LAB_STATE_RG)
 check(3, f"container {container} still exists on {LAB_ACCOUNT}", box is not None)
 
+blob_name = f"landing-zone-{lab}.tfstate"
 blob = az("storage", "blob", "show", "--account-name", LAB_ACCOUNT,
-          "--container-name", container, "--name", "terraform.tfstate",
+          "--container-name", container, "--name", blob_name,
           "--auth-mode", "login")
-check(4, f"state blob terraform.tfstate still exists in {container}", blob is not None)
+check(4, f"state blob {blob_name} still exists in {container}", blob is not None)
 
 sys.exit(1 if failed else 0)
