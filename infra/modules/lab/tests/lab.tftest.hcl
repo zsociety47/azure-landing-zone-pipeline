@@ -122,6 +122,40 @@ run "plans_one_lab" {
     )
     error_message = "The platform links role must stay off unless platform_links is true."
   }
+
+  assert {
+    condition     = length(azurerm_role_assignment.uami_workspace) == 0
+    error_message = "Workspace roles must stay off unless workspace_roles lists a role."
+  }
+}
+
+run "assigns_workspace_role_when_listed" {
+  command = plan
+
+  variables {
+    workspace_roles = ["Log Analytics Data Reader"]
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.uami_workspace) == 1 &&
+      azurerm_role_assignment.uami_workspace["Log Analytics Data Reader"].role_definition_name == "Log Analytics Data Reader" &&
+      azurerm_role_assignment.uami_workspace["Log Analytics Data Reader"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-platform-zeon01/providers/Microsoft.OperationalInsights/workspaces/log-platform-zeon01"
+    )
+    error_message = "uami must get the listed workspace role on log-platform-<suffix> only."
+  }
+}
+
+run "rejects_workspace_role_outside_allow_list" {
+  command = plan
+
+  variables {
+    workspace_roles = ["Owner"]
+  }
+
+  expect_failures = [
+    var.workspace_roles,
+  ]
 }
 
 run "assigns_callback_url_when_flag_true" {

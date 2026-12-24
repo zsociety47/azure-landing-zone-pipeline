@@ -52,155 +52,178 @@ def load_labs():
     return labs if isinstance(labs, dict) else None
 
 
-account = az("account", "show")
-if account is None:
-    sys.exit("SKIP all: az is not signed in.")
-SUB = f"/subscriptions/{account['id']}"
+def uami_role_wants(spec):
+    """Exact subscription and workspace roles uami-<lab> must hold."""
+    roles = spec.get("subscription_roles") or []
+    workspace_roles = spec.get("workspace_roles") or []
+    want = [(role, "subscription") for role in roles]
+    want.extend((role, "platform workspace") for role in workspace_roles)
+    return sorted(want)
 
-labs = load_labs()
-check(1, "labs.auto.tfvars.json has a labs map", labs is not None, "missing or unreadable")
-if labs is None:
-    sys.exit(1)
 
-assignments = az("role", "assignment", "list", "--all") or []
-groups = az("group", "list") or []
-number = 2
+def main():
+    global failed
+    failed = False
 
-for lab, spec in labs.items():
-    group_name = f"rg-{lab}-{SUFFIX}"
-    container = f"lab-{lab}"
-    group_id = f"{SUB}/resourceGroups/{group_name}"
-    container_id = (
-        f"{SUB}/resourceGroups/{LAB_STATE_RG}/providers/Microsoft.Storage/"
-        f"storageAccounts/{LAB_ACCOUNT}/blobServices/default/containers/{container}"
-    )
-    want_tags = {
-        "owner": OWNER,
-        "project": PROJECT,
-        "expires-on": spec.get("expires_on"),
-    }
-    group = az("group", "show", "-n", group_name) or {}
-    check(number, f"{group_name} exists with owner, project, and expires-on tags",
-          group.get("tags") == want_tags, group.get("tags", "missing"))
-    number += 1
+    account = az("account", "show")
+    if account is None:
+        sys.exit("SKIP all: az is not signed in.")
+    SUB = f"/subscriptions/{account['id']}"
 
-    principals = {}
-    for identity, subject in (
-        (f"id-plan-{lab}", f"{REPO}:environment:lab-plan-{lab}"),
-        (f"id-workload-{lab}", f"{REPO}:environment:lab-apply-{lab}"),
-        (f"uami-{lab}", None),
-    ):
-        found = az("identity", "show", "-n", identity, "-g", group_name) or {}
-        principals[identity] = found.get("principalId")
-        creds = az("identity", "federated-credential", "list",
-                   "--identity-name", identity, "-g", group_name) or []
-        if subject is None:
-            ok = found.get("name") == identity and creds == []
-            label = f"{identity} exists with no GitHub sign-in"
-        else:
-            ok = (found.get("name") == identity and len(creds) == 1
-                  and creds[0].get("subject") == subject
-                  and creds[0].get("issuer") == "https://token.actions.githubusercontent.com"
-                  and creds[0].get("audiences") == ["api://AzureADTokenExchange"])
-            label = f"{identity} exists with exactly one GitHub sign-in, the expected one"
-        check(number, label, ok)
+    labs = load_labs()
+    check(1, "labs.auto.tfvars.json has a labs map", labs is not None, "missing or unreadable")
+    if labs is None:
+        sys.exit(1)
+
+    assignments = az("role", "assignment", "list", "--all") or []
+    groups = az("group", "list") or []
+    number = 2
+
+    for lab, spec in labs.items():
+        group_name = f"rg-{lab}-{SUFFIX}"
+        container = f"lab-{lab}"
+        group_id = f"{SUB}/resourceGroups/{group_name}"
+        container_id = (
+            f"{SUB}/resourceGroups/{LAB_STATE_RG}/providers/Microsoft.Storage/"
+            f"storageAccounts/{LAB_ACCOUNT}/blobServices/default/containers/{container}"
+        )
+        want_tags = {
+            "owner": OWNER,
+            "project": PROJECT,
+            "expires-on": spec.get("expires_on"),
+        }
+        group = az("group", "show", "-n", group_name) or {}
+        check(number, f"{group_name} exists with owner, project, and expires-on tags",
+              group.get("tags") == want_tags, group.get("tags", "missing"))
         number += 1
 
-    box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
-             "-n", container, "-g", LAB_STATE_RG)
-    check(number, f"container {container} exists on {LAB_ACCOUNT}", box is not None)
-    number += 1
+        principals = {}
+        for identity, subject in (
+            (f"id-plan-{lab}", f"{REPO}:environment:lab-plan-{lab}"),
+            (f"id-workload-{lab}", f"{REPO}:environment:lab-apply-{lab}"),
+            (f"uami-{lab}", None),
+        ):
+            found = az("identity", "show", "-n", identity, "-g", group_name) or {}
+            principals[identity] = found.get("principalId")
+            creds = az("identity", "federated-credential", "list",
+                       "--identity-name", identity, "-g", group_name) or []
+            if subject is None:
+                ok = found.get("name") == identity and creds == []
+                label = f"{identity} exists with no GitHub sign-in"
+            else:
+                ok = (found.get("name") == identity and len(creds) == 1
+                      and creds[0].get("subject") == subject
+                      and creds[0].get("issuer") == "https://token.actions.githubusercontent.com"
+                      and creds[0].get("audiences") == ["api://AzureADTokenExchange"])
+                label = f"{identity} exists with exactly one GitHub sign-in, the expected one"
+            check(number, label, ok)
+            number += 1
 
-    def held(principal_id, scopes):
-        where = {scope.lower(): label for scope, label in scopes.items()}
-        return sorted(
-            (a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
+        box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
+                 "-n", container, "-g", LAB_STATE_RG)
+        check(number, f"container {container} exists on {LAB_ACCOUNT}", box is not None)
+        number += 1
+
+        def held(principal_id, scopes):
+            where = {scope.lower(): label for scope, label in scopes.items()}
+            return sorted(
+                (a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
+                for a in assignments
+                if principal_id and a["principalId"] == principal_id
+            )
+
+        callback = spec.get("callback_url_access") is True
+        plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
+        if callback:
+            plan_want.append((CALLBACK_ROLE, "lab group"))
+        plan_got = held(principals.get(f"id-plan-{lab}"), {
+            group_id: "lab group",
+            container_id: "lab container",
+        })
+        plan_label = f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container"
+        if callback:
+            plan_label = f"id-plan-{lab} holds exactly Reader and {CALLBACK_ROLE} on the group and Blob Data Reader on its container"
+        check(number, plan_label,
+              principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
+        number += 1
+
+        links = spec.get("platform_links") is True
+        action_group_id = (
+            f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/microsoft.insights/"
+            f"actionGroups/ag-platform-{SUFFIX}"
+        )
+        connection_id = (
+            f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/Microsoft.Web/"
+            f"connections/outlook-platform-{SUFFIX}"
+        )
+        workload_want = [("Contributor", "lab group"), ("Storage Blob Data Contributor", "lab container")]
+        workload_scopes = {
+            group_id: "lab group",
+            container_id: "lab container",
+        }
+        workload_label = f"id-workload-{lab} holds exactly Contributor on the group and Blob Data Contributor on its container"
+        if links:
+            workload_want.extend([
+                (PLATFORM_LINKS_ROLE, "platform action group"),
+                (PLATFORM_LINKS_ROLE, "platform connection"),
+            ])
+            workload_scopes[action_group_id] = "platform action group"
+            workload_scopes[connection_id] = "platform connection"
+            workload_label = (
+                f"id-workload-{lab} holds exactly Contributor on the group, Blob Data Contributor "
+                f"on its container, and {PLATFORM_LINKS_ROLE} on the platform action group and connection"
+            )
+        workload_got = held(principals.get(f"id-workload-{lab}"), workload_scopes)
+        check(number, workload_label,
+              principals.get(f"id-workload-{lab}") is not None and workload_got == sorted(workload_want),
+              workload_got)
+        number += 1
+
+        workspace_id = (
+            f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/Microsoft.OperationalInsights/"
+            f"workspaces/log-platform-{SUFFIX}"
+        )
+        uami_want = uami_role_wants(spec)
+        uami_got = held(principals.get(f"uami-{lab}"), {
+            SUB: "subscription",
+            workspace_id: "platform workspace",
+        })
+        check(number, f"uami-{lab} holds exactly the listed subscription and workspace roles",
+              principals.get(f"uami-{lab}") is not None and uami_got == uami_want, uami_got)
+        number += 1
+
+        teardown = az("identity", "show", "-n", "id-teardown", "-g", PLATFORM_RG) or {}
+        teardown_id = teardown.get("principalId")
+        teardown_on_lab = sorted(
+            (a["roleDefinitionName"],
+             "lab group" if a["scope"].lower() == group_id.lower()
+             else "lab container" if a["scope"].lower() == container_id.lower()
+             else "another scope")
             for a in assignments
-            if principal_id and a["principalId"] == principal_id
+            if teardown_id and a["principalId"] == teardown_id
+            and a["scope"].lower() in {group_id.lower(), container_id.lower()}
         )
+        teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
+        if callback:
+            teardown_want.append((CALLBACK_ROLE, "lab group"))
+        teardown_label = f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}"
+        if callback:
+            teardown_label = f"id-teardown holds Lab Teardown and {CALLBACK_ROLE} on {group_name} and Blob Data Contributor on {container}"
+        check(number, teardown_label,
+              teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
+        number += 1
 
-    callback = spec.get("callback_url_access") is True
-    plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
-    if callback:
-        plan_want.append((CALLBACK_ROLE, "lab group"))
-    plan_got = held(principals.get(f"id-plan-{lab}"), {
-        group_id: "lab group",
-        container_id: "lab container",
-    })
-    plan_label = f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container"
-    if callback:
-        plan_label = f"id-plan-{lab} holds exactly Reader and {CALLBACK_ROLE} on the group and Blob Data Reader on its container"
-    check(number, plan_label,
-          principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
-    number += 1
-
-    links = spec.get("platform_links") is True
-    action_group_id = (
-        f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/microsoft.insights/"
-        f"actionGroups/ag-platform-{SUFFIX}"
+    allowed = set(KEEP_GROUPS)
+    allowed.update(f"rg-{lab}-{SUFFIX}" for lab in labs)
+    orphans = sorted(
+        g["name"] for g in groups
+        if g.get("name", "").startswith("rg-") and g["name"].endswith(f"-{SUFFIX}")
+        and g["name"] not in allowed
     )
-    connection_id = (
-        f"{SUB}/resourceGroups/{PLATFORM_RG}/providers/Microsoft.Web/"
-        f"connections/outlook-platform-{SUFFIX}"
-    )
-    workload_want = [("Contributor", "lab group"), ("Storage Blob Data Contributor", "lab container")]
-    workload_scopes = {
-        group_id: "lab group",
-        container_id: "lab container",
-    }
-    workload_label = f"id-workload-{lab} holds exactly Contributor on the group and Blob Data Contributor on its container"
-    if links:
-        workload_want.extend([
-            (PLATFORM_LINKS_ROLE, "platform action group"),
-            (PLATFORM_LINKS_ROLE, "platform connection"),
-        ])
-        workload_scopes[action_group_id] = "platform action group"
-        workload_scopes[connection_id] = "platform connection"
-        workload_label = (
-            f"id-workload-{lab} holds exactly Contributor on the group, Blob Data Contributor "
-            f"on its container, and {PLATFORM_LINKS_ROLE} on the platform action group and connection"
-        )
-    workload_got = held(principals.get(f"id-workload-{lab}"), workload_scopes)
-    check(number, workload_label,
-          principals.get(f"id-workload-{lab}") is not None and workload_got == sorted(workload_want),
-          workload_got)
-    number += 1
+    check(number, "no extra rg-*-zeon01 resource groups exist", orphans == [], orphans)
 
-    roles = spec.get("subscription_roles") or []
-    uami_want = sorted((role, "subscription") for role in roles)
-    uami_got = held(principals.get(f"uami-{lab}"), {SUB: "subscription"})
-    check(number, f"uami-{lab} holds exactly the listed subscription roles",
-          principals.get(f"uami-{lab}") is not None and uami_got == uami_want, uami_got)
-    number += 1
+    sys.exit(1 if failed else 0)
 
-    teardown = az("identity", "show", "-n", "id-teardown", "-g", PLATFORM_RG) or {}
-    teardown_id = teardown.get("principalId")
-    teardown_on_lab = sorted(
-        (a["roleDefinitionName"],
-         "lab group" if a["scope"].lower() == group_id.lower()
-         else "lab container" if a["scope"].lower() == container_id.lower()
-         else "another scope")
-        for a in assignments
-        if teardown_id and a["principalId"] == teardown_id
-        and a["scope"].lower() in {group_id.lower(), container_id.lower()}
-    )
-    teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
-    if callback:
-        teardown_want.append((CALLBACK_ROLE, "lab group"))
-    teardown_label = f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}"
-    if callback:
-        teardown_label = f"id-teardown holds Lab Teardown and {CALLBACK_ROLE} on {group_name} and Blob Data Contributor on {container}"
-    check(number, teardown_label,
-          teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
-    number += 1
 
-allowed = set(KEEP_GROUPS)
-allowed.update(f"rg-{lab}-{SUFFIX}" for lab in labs)
-orphans = sorted(
-    g["name"] for g in groups
-    if g.get("name", "").startswith("rg-") and g["name"].endswith(f"-{SUFFIX}")
-    and g["name"] not in allowed
-)
-check(number, "no extra rg-*-zeon01 resource groups exist", orphans == [], orphans)
-
-sys.exit(1 if failed else 0)
+if __name__ == "__main__":
+    main()
