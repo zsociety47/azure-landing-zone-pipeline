@@ -49,6 +49,40 @@ class VerifyLabsTest(unittest.TestCase):
         })
         self.assertEqual(want, [("Log Analytics Data Reader", "platform workspace")])
 
+    def test_cost_lab_down_when_only_identities_remain(self):
+        state, found = mod.cost_lab_state([
+            {"name": "id-plan-cost", "type": "Microsoft.ManagedIdentity/userAssignedIdentities"},
+            {"name": "id-workload-cost", "type": "Microsoft.ManagedIdentity/userAssignedIdentities"},
+            {"name": "uami-cost", "type": "Microsoft.ManagedIdentity/userAssignedIdentities"},
+        ])
+        self.assertEqual(state, "down")
+        self.assertEqual(found["workbooks"], 0)
+
+    def test_cost_lab_up_when_daily_alert_and_workbook_exist(self):
+        resources = [
+            {"name": name, "type": "Microsoft.Logic/workflows"}
+            for name in mod.COST_UP_NAMES
+        ]
+        resources.append({
+            "name": "7c0a57d0-14e2-4b8a-9c31-7b6e5d4a2f10",
+            "type": "Microsoft.Insights/workbooks",
+        })
+        state, found = mod.cost_lab_state(resources)
+        self.assertEqual(state, "up")
+        self.assertEqual(found["workbooks"], 1)
+
+    def test_cost_lab_partial_when_daily_app_is_missing(self):
+        resources = [
+            {"name": "logic-cost", "type": "Microsoft.Logic/workflows"},
+            {"name": "ag-cost-logic", "type": "Microsoft.Insights/actionGroups"},
+            {"name": "alert-logic-cost-failed", "type": "Microsoft.Insights/metricAlerts"},
+        ]
+        state, found = mod.cost_lab_state(resources)
+        self.assertEqual(state, "partial")
+        self.assertIn("logic-cost-daily", found["missing"])
+        self.assertIn("alert-logic-cost-daily-failed", found["missing"])
+
+
 
 if __name__ == "__main__":
     unittest.main()

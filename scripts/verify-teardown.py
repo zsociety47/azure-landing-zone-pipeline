@@ -67,7 +67,7 @@ def main(argv):
 
     resources = az("resource", "list", "-g", group_name) or []
     names = sorted(item.get("name") for item in resources if item.get("name"))
-    check(2, f"{group_name} contains exactly the three vended identities",
+    check(2, f"{group_name} contains exactly the three vended identities, with no Logic App, alert, or workbook left",
           names == want_identities, names)
 
     box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,

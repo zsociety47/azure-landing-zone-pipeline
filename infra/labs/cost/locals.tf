@@ -12,6 +12,44 @@ locals {
   # The subscription id comes from the alert body at run time. It is not written here.
   subscription_from_alert = "split(coalesce(triggerBody()?['data']?['alertContext']?['AlertData']?['Scope'], triggerBody()?['data']?['essentials']?['alertTargetIDs']?[0]), '/')[2]"
 
+  # logic-cost-daily has no alert body. The workflow id holds the subscription.
+  subscription_from_workflow = "split(workflow()?['id'], '/')[2]"
+
+  # Last 7 full days and the 7 before, ending yesterday (UTC dates).
+  last7_from  = "concat(formatDateTime(addDays(utcNow(), -7), 'yyyy-MM-dd'), 'T00:00:00+00:00')"
+  last7_to    = "concat(formatDateTime(addDays(utcNow(), -1), 'yyyy-MM-dd'), 'T23:59:59+00:00')"
+  prev7_from  = "concat(formatDateTime(addDays(utcNow(), -14), 'yyyy-MM-dd'), 'T00:00:00+00:00')"
+  prev7_to    = "concat(formatDateTime(addDays(utcNow(), -8), 'yyyy-MM-dd'), 'T23:59:59+00:00')"
+  last7_label = "concat(formatDateTime(addDays(utcNow(), -7), 'MMM d'), ' to ', formatDateTime(addDays(utcNow(), -1), 'MMM d'))"
+  prev7_label = "concat(formatDateTime(addDays(utcNow(), -14), 'MMM d'), ' to ', formatDateTime(addDays(utcNow(), -8), 'MMM d'))"
+
+  # Same Administrative write/delete filters as changes_query. The workbook
+  # table shows the rows. Caller, claims, and full resource ids stay out.
+  changes_table_query = <<-QUERY
+    AzureActivity
+    | where TimeGenerated >= startofmonth(now())
+    | where CategoryValue == "Administrative"
+    | where ActivityStatusValue in ("Success", "Succeeded")
+    | where OperationNameValue endswith "/write" or OperationNameValue endswith "/delete"
+    | extend ResourceIdParts = split(_ResourceId, "/")
+    | extend Resource = iff(array_length(ResourceIdParts) <= 3 or isempty(tostring(ResourceIdParts[(-1)])), "(subscription)", tostring(ResourceIdParts[(-1)]))
+    | summarize changedAt = max(TimeGenerated) by CorrelationId, OperationNameValue, Resource
+    | top 20 by changedAt desc
+    | project changedAt, operation = OperationNameValue, resource = Resource
+  QUERY
+
+  changes_count_query = <<-QUERY
+    AzureActivity
+    | where TimeGenerated >= startofmonth(now())
+    | where CategoryValue == "Administrative"
+    | where ActivityStatusValue in ("Success", "Succeeded")
+    | where OperationNameValue endswith "/write" or OperationNameValue endswith "/delete"
+    | extend ResourceIdParts = split(_ResourceId, "/")
+    | extend Resource = iff(array_length(ResourceIdParts) <= 3 or isempty(tostring(ResourceIdParts[(-1)])), "(subscription)", tostring(ResourceIdParts[(-1)]))
+    | summarize TimeGenerated = max(TimeGenerated) by CorrelationId, OperationNameValue, Resource
+    | count
+  QUERY
+
   # AzureActivity columns from the Microsoft table reference:
   # TimeGenerated, CategoryValue, ActivityStatusValue, OperationNameValue,
   # CorrelationId, _ResourceId. Caller, claims, ResourceId, SubscriptionId,
