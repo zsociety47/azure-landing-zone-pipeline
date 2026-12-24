@@ -150,13 +150,130 @@ resource "azurerm_logic_app_action_custom" "query_changes" {
   })
 }
 
+# Built-in Select and Create HTML table. No connector.
+# https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-workflow-actions-triggers#select-action
+# https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-perform-data-operations
+# Cost Management rows are arrays: Cost, ServiceName, Currency.
+resource "azurerm_logic_app_action_custom" "select_cost" {
+  name         = "Select_cost"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  depends_on = [
+    azurerm_logic_app_action_custom.query_cost,
+  ]
+
+  body = jsonencode({
+    type = "Select"
+    inputs = {
+      from = "@take(body('Query_cost')?['properties']?['rows'], 5)"
+      select = {
+        Service = "@item()?[1]"
+        Cost    = "@if(less(float(item()?[0]), 0.01), if(equals(toUpper(string(item()?[2])), 'USD'), 'less than $0.01', concat('less than 0.01 ', string(item()?[2]))), if(equals(toUpper(string(item()?[2])), 'USD'), concat('$', formatNumber(float(item()?[0]), '0.00')), concat(formatNumber(float(item()?[0]), '0.00'), ' ', string(item()?[2]))))"
+      }
+    }
+    runAfter = {
+      Query_cost = ["Succeeded"]
+    }
+  })
+}
+
+resource "azurerm_logic_app_action_custom" "table_cost" {
+  name         = "Table_cost"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  depends_on = [
+    azurerm_logic_app_action_custom.select_cost,
+  ]
+
+  body = jsonencode({
+    type = "Table"
+    inputs = {
+      format = "HTML"
+      from   = "@body('Select_cost')"
+      columns = [
+        {
+          header = "Service"
+          value  = "@item()?['Service']"
+        },
+        {
+          header = "Cost"
+          value  = "@item()?['Cost']"
+        }
+      ]
+    }
+    runAfter = {
+      Select_cost = ["Succeeded"]
+    }
+  })
+}
+
+# When uses Eastern Standard Time, the Logic Apps zone name for America/New_York.
+# https://learn.microsoft.com/en-us/azure/logic-apps/expression-functions-reference
+resource "azurerm_logic_app_action_custom" "select_changes" {
+  name         = "Select_changes"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  depends_on = [
+    azurerm_logic_app_action_custom.query_changes,
+  ]
+
+  body = jsonencode({
+    type = "Select"
+    inputs = {
+      from = "@coalesce(body('Query_changes')?['tables']?[0]?['rows']?[0]?[1], json('[]'))"
+      select = {
+        When     = "@convertTimeZone(item()?['time'], 'UTC', 'Eastern Standard Time', 'MMM d, h:mm tt')"
+        What     = "@concat(if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'workflows'), 'Logic App', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'budgets'), 'Budget', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'actiongroups'), 'Action group', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'metricalerts'), 'Alert', if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'roleassignments'), 'Permission', split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)]))))), ' ', if(endsWith(toLower(string(item()?['operation'])), '/delete'), 'deleted', 'created or updated'))"
+        Resource = "@if(equals(split(toLower(string(item()?['operation'])), '/')[sub(length(split(toLower(string(item()?['operation'])), '/')), 2)], 'roleassignments'), '(role assignment)', string(item()?['resource']))"
+      }
+    }
+    runAfter = {
+      Query_changes = ["Succeeded"]
+    }
+  })
+}
+
+resource "azurerm_logic_app_action_custom" "table_changes" {
+  name         = "Table_changes"
+  logic_app_id = azurerm_logic_app_workflow.cost.id
+
+  depends_on = [
+    azurerm_logic_app_action_custom.select_changes,
+  ]
+
+  body = jsonencode({
+    type = "Table"
+    inputs = {
+      format = "HTML"
+      from   = "@body('Select_changes')"
+      columns = [
+        {
+          header = "When (Eastern)"
+          value  = "@item()?['When']"
+        },
+        {
+          header = "What changed"
+          value  = "@item()?['What']"
+        },
+        {
+          header = "Resource"
+          value  = "@item()?['Resource']"
+        }
+      ]
+    }
+    runAfter = {
+      Select_changes = ["Succeeded"]
+    }
+  })
+}
+
 resource "azurerm_logic_app_action_custom" "send_email" {
   name         = "Send_an_email_(V2)"
   logic_app_id = azurerm_logic_app_workflow.cost.id
 
   depends_on = [
-    azurerm_logic_app_action_custom.query_cost,
-    azurerm_logic_app_action_custom.query_changes,
+    azurerm_logic_app_action_custom.table_cost,
+    azurerm_logic_app_action_custom.table_changes,
   ]
 
   body = jsonencode({
@@ -174,24 +291,22 @@ resource "azurerm_logic_app_action_custom" "send_email" {
         Subject    = "Cost alert from logic-cost"
         Importance = "Normal"
         Body = join("", [
-          "<p>Top five services by cost, month to date.</p>",
-          "<pre>",
-          local.cost_text,
-          "</pre>",
+          "<p>Cost alert from logic-cost</p>",
+          "<p>Cost this month</p>",
+          "@{if(empty(body('Select_cost')), '<p>No cost rows for this month.</p>', body('Table_cost'))}",
           "<p>Cost data can lag up to a day.</p>",
-          "<p>Successful writes and deletes since the 1st. Logs can lag a few minutes.</p>",
-          "<pre>",
-          local.changes_text,
-          "</pre>",
-          "<p>as of @{utcNow()}</p>",
+          "<p>Changes since the 1st: @{body('Query_changes')?['tables']?[0]?['rows']?[0]?[0]}</p>",
+          "@{if(equals(body('Query_changes')?['tables']?[0]?['rows']?[0]?[0], 0), '<p>No changes recorded</p>', concat('<p>10 most recent</p>', body('Table_changes')))}",
+          "<p>Logs can lag a few minutes.</p>",
+          "<p>as of @{convertTimeZone(utcNow(), 'UTC', 'Eastern Standard Time', 'MMM d, h:mm tt')}</p>",
         ])
       }
     }
     # Zeon, 24 Dec: wait until both queries succeed. If the log query
     # fails, the run fails and the failed-run alert fires. No email.
     runAfter = {
-      Query_cost    = ["Succeeded"]
-      Query_changes = ["Succeeded"]
+      Table_cost    = ["Succeeded"]
+      Table_changes = ["Succeeded"]
     }
   })
 }
