@@ -37,6 +37,31 @@ class LabWorkflowTest(unittest.TestCase):
         self.assertNotIn("upload-artifact", LAB)
         self.assertNotIn("actions/upload-artifact", LAB)
 
+    def test_teardown_verify_runs_after_destroy_only(self):
+        self.assertIn("name: Azure login for teardown checks", TEARDOWN)
+        self.assertIn("name: Verify teardown", TEARDOWN)
+        self.assertIn(
+            "if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'",
+            TEARDOWN,
+        )
+        self.assertIn(
+            "azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1",
+            TEARDOWN,
+        )
+        self.assertIn("client-id: ${{ secrets.AZURE_TEARDOWN_CLIENT_ID }}", TEARDOWN)
+        self.assertIn("tenant-id: ${{ secrets.AZURE_TENANT_ID }}", TEARDOWN)
+        self.assertIn("subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}", TEARDOWN)
+        self.assertIn("LAB: ${{ matrix.lab }}", TEARDOWN)
+        self.assertIn('python3 scripts/verify-teardown.py "$LAB"', TEARDOWN)
+        self.assertNotIn("python3 scripts/verify-teardown.py ${{ matrix.lab }}", TEARDOWN)
+        plan_at = TEARDOWN.index("name: Plan destroy")
+        login_at = TEARDOWN.index("name: Azure login for teardown checks")
+        verify_at = TEARDOWN.index("name: Verify teardown")
+        self.assertLess(plan_at, login_at)
+        self.assertLess(login_at, verify_at)
+        self.assertIn("# schedule:", TEARDOWN)
+        self.assertNotIn("\n  schedule:", TEARDOWN)
+
     def test_alert_email_on_plan_apply_and_teardown(self):
         top, _, jobs = LAB.partition("\njobs:\n")
         check, _, rest = jobs.partition("\n  plan:\n")

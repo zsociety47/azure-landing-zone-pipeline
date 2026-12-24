@@ -4,6 +4,7 @@
 Needs: az signed in to the right subscription (az login).
 Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
 Side effects: none. Does not print subscription, tenant, client or principal ids.
+On a failed tag check, prints tag keys only. Does not print az error text.
 """
 import json
 import re
@@ -23,7 +24,17 @@ def az(*args):
     run = subprocess.run(["az", *args, "-o", "json"], capture_output=True, text=True)
     if run.returncode != 0 or not run.stdout.strip():
         return None
-    return json.loads(run.stdout)
+    try:
+        return json.loads(run.stdout)
+    except json.JSONDecodeError:
+        return None
+
+
+def tag_keys(tags):
+    """Public logs may show tag keys. Tag values stay out."""
+    if not isinstance(tags, dict) or not tags:
+        return []
+    return sorted(tags)
 
 
 def check(number, label, ok, found="nothing or not as declared"):
@@ -32,37 +43,45 @@ def check(number, label, ok, found="nothing or not as declared"):
     failed = failed or not ok
 
 
-if len(sys.argv) != 2 or not NAME.fullmatch(sys.argv[1]):
-    sys.exit("Usage: scripts/verify-teardown.py <lab>")
+def main(argv):
+    global failed
+    failed = False
 
-lab = sys.argv[1]
-group_name = f"rg-{lab}-{SUFFIX}"
-container = f"lab-{lab}"
-want_identities = sorted([f"id-plan-{lab}", f"id-workload-{lab}", f"uami-{lab}"])
-want_tag_keys = {"owner", "project", "expires-on"}
+    if len(argv) != 2 or not NAME.fullmatch(argv[1]):
+        sys.exit("Usage: scripts/verify-teardown.py <lab>")
 
-account = az("account", "show")
-if account is None:
-    sys.exit("SKIP all: az is not signed in.")
+    lab = argv[1]
+    group_name = f"rg-{lab}-{SUFFIX}"
+    container = f"lab-{lab}"
+    want_identities = sorted([f"id-plan-{lab}", f"id-workload-{lab}", f"uami-{lab}"])
+    want_tag_keys = {"owner", "project", "expires-on"}
 
-group = az("group", "show", "-n", group_name) or {}
-tags = group.get("tags") or {}
-check(1, f"{group_name} still exists with owner, project, and expires-on tags",
-      group.get("name") == group_name and set(tags) == want_tag_keys, tags)
+    account = az("account", "show")
+    if account is None:
+        sys.exit("SKIP all: az is not signed in.")
 
-resources = az("resource", "list", "-g", group_name) or []
-names = sorted(item.get("name") for item in resources if item.get("name"))
-check(2, f"{group_name} contains exactly the three vended identities",
-      names == want_identities, names)
+    group = az("group", "show", "-n", group_name) or {}
+    tags = group.get("tags") or {}
+    check(1, f"{group_name} still exists with owner, project, and expires-on tags",
+          group.get("name") == group_name and set(tags) == want_tag_keys, tag_keys(tags))
 
-box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
-         "-n", container, "-g", LAB_STATE_RG)
-check(3, f"container {container} still exists on {LAB_ACCOUNT}", box is not None)
+    resources = az("resource", "list", "-g", group_name) or []
+    names = sorted(item.get("name") for item in resources if item.get("name"))
+    check(2, f"{group_name} contains exactly the three vended identities",
+          names == want_identities, names)
 
-blob_name = f"landing-zone-{lab}.tfstate"
-blob = az("storage", "blob", "show", "--account-name", LAB_ACCOUNT,
-          "--container-name", container, "--name", blob_name,
-          "--auth-mode", "login")
-check(4, f"state blob {blob_name} still exists in {container}", blob is not None)
+    box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,
+             "-n", container, "-g", LAB_STATE_RG)
+    check(3, f"container {container} still exists on {LAB_ACCOUNT}", box is not None)
 
-sys.exit(1 if failed else 0)
+    blob_name = f"landing-zone-{lab}.tfstate"
+    blob = az("storage", "blob", "show", "--account-name", LAB_ACCOUNT,
+              "--container-name", container, "--name", blob_name,
+              "--auth-mode", "login")
+    check(4, f"state blob {blob_name} still exists in {container}", blob is not None)
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

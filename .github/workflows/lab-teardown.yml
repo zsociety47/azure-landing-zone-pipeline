@@ -180,6 +180,22 @@ jobs:
             exit "$status"
           fi
 
+      - name: Azure login for teardown checks
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_TEARDOWN_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify teardown
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
+        env:
+          LAB: ${{ matrix.lab }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-teardown.py "$LAB"
+
   issue:
     name: issue
     needs: [targets, teardown]
