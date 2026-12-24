@@ -1,5 +1,13 @@
 mock_provider "azurerm" {
   override_resource {
+    target = azurerm_resource_group.lab
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01"
+    }
+    override_during = plan
+  }
+
+  override_resource {
     target = azurerm_user_assigned_identity.plan
     values = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-plan-costdash"
@@ -127,6 +135,11 @@ run "plans_one_lab" {
     condition     = length(azurerm_role_assignment.uami_workspace) == 0
     error_message = "Workspace roles must stay off unless workspace_roles lists a role."
   }
+
+  assert {
+    condition     = length(azurerm_role_assignment.uami_group) == 0
+    error_message = "Group roles must stay off unless group_roles lists a role."
+  }
 }
 
 run "assigns_workspace_role_when_listed" {
@@ -144,6 +157,35 @@ run "assigns_workspace_role_when_listed" {
     )
     error_message = "uami must get the listed workspace role on log-platform-<suffix> only."
   }
+}
+
+run "assigns_group_role_when_listed" {
+  command = plan
+
+  variables {
+    group_roles = ["Storage Blob Data Owner"]
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.uami_group) == 1 &&
+      azurerm_role_assignment.uami_group["Storage Blob Data Owner"].role_definition_name == "Storage Blob Data Owner" &&
+      azurerm_role_assignment.uami_group["Storage Blob Data Owner"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01"
+    )
+    error_message = "uami must get the listed group role on the lab group only."
+  }
+}
+
+run "rejects_group_role_outside_allow_list" {
+  command = plan
+
+  variables {
+    group_roles = ["Owner"]
+  }
+
+  expect_failures = [
+    var.group_roles,
+  ]
 }
 
 run "rejects_workspace_role_outside_allow_list" {

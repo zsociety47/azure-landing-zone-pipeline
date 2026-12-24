@@ -26,7 +26,7 @@ The resource group tags are `owner`, `project`, and `expires-on`. `expires_on` i
 
 - Plan identity: Reader on the lab group, Storage Blob Data Reader on that lab's container only.
 - Apply identity: Contributor on the lab group, Storage Blob Data Contributor on that lab's container only.
-- Runtime identity: each role in `subscription_roles` at subscription scope. The allow-list must match `grantable_role_names` in the platform root. Azure's grant condition on `id-labs` is the real guard.
+- Runtime identity: each role in `subscription_roles` at subscription scope, each role in `workspace_roles` on `log-platform-<suffix>` only, and each role in `group_roles` on the lab group only. The allow-list must match `grantable_role_names` in the platform root. Azure's grant condition on `id-labs` is the real guard.
 - `id-teardown`: the Lab Teardown custom role on the lab group, and Storage Blob Data Contributor on that lab's container. Destroy has to write state. Decision 16 described teardown as read and delete.
 
 The state container has no `prevent_destroy`, so removing a lab can remove its container (decisions 14 and 17).

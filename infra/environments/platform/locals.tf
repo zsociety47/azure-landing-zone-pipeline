@@ -20,6 +20,7 @@ locals {
     "Contributor",
     "Storage Blob Data Reader",
     "Storage Blob Data Contributor",
+    "Storage Blob Data Owner",
     "Cost Management Reader",
     "Log Analytics Reader",
     "Log Analytics Data Reader",

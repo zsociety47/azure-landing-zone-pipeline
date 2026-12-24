@@ -36,6 +36,19 @@ class VerifyLabsTest(unittest.TestCase):
         want = mod.uami_role_wants({})
         self.assertEqual(want, [])
 
+    def test_group_roles_are_lab_group_only(self):
+        want = mod.uami_role_wants({
+            "group_roles": ["Storage Blob Data Owner"],
+        })
+        self.assertEqual(want, [("Storage Blob Data Owner", "lab group")])
+
+    def test_backup_wants_workspace_role_only(self):
+        want = mod.uami_role_wants({
+            "workspace_roles": ["Log Analytics Data Reader"],
+            "platform_links": True,
+        })
+        self.assertEqual(want, [("Log Analytics Data Reader", "platform workspace")])
+
 
 if __name__ == "__main__":
     unittest.main()

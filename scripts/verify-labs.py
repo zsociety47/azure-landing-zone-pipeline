@@ -53,11 +53,13 @@ def load_labs():
 
 
 def uami_role_wants(spec):
-    """Exact subscription and workspace roles uami-<lab> must hold."""
+    """Exact subscription, workspace, and group roles uami-<lab> must hold."""
     roles = spec.get("subscription_roles") or []
     workspace_roles = spec.get("workspace_roles") or []
+    group_roles = spec.get("group_roles") or []
     want = [(role, "subscription") for role in roles]
     want.extend((role, "platform workspace") for role in workspace_roles)
+    want.extend((role, "lab group") for role in group_roles)
     return sorted(want)
 
 
@@ -187,8 +189,9 @@ def main():
         uami_got = held(principals.get(f"uami-{lab}"), {
             SUB: "subscription",
             workspace_id: "platform workspace",
+            group_id: "lab group",
         })
-        check(number, f"uami-{lab} holds exactly the listed subscription and workspace roles",
+        check(number, f"uami-{lab} holds exactly the listed subscription, workspace, and group roles",
               principals.get(f"uami-{lab}") is not None and uami_got == uami_want, uami_got)
         number += 1
 
