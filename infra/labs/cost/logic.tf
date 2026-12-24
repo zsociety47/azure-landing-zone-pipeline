@@ -111,14 +111,14 @@ resource "azurerm_logic_app_action_custom" "read_workspace" {
   })
 }
 
-# Logs query API, current public host and audience:
+# Logs query API host and audience:
 # https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/access-api
 # https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/overview
-# POST https://api.loganalytics.azure.com/v1/workspaces/{workspaceId}/query
-# Token audience: https://api.loganalytics.azure.com
-# api.loganalytics.io is still supported. An earlier cost dashboard in this
-# portfolio got AADSTS500011 with the azure.com audience; that is not proven
-# here. If the first run fails that way, switch host and audience together.
+# Live test 24 Dec 2026: Query_changes failed with AADSTS500011
+# (resource https://api.loganalytics.azure.com not found in the tenant).
+# That error proves this tenant needs the .io host and audience together:
+# POST https://api.loganalytics.io/v1/workspaces/{workspaceId}/query
+# Token audience: https://api.loganalytics.io
 resource "azurerm_logic_app_action_custom" "query_changes" {
   name         = "Query_changes"
   logic_app_id = azurerm_logic_app_workflow.cost.id
@@ -131,13 +131,13 @@ resource "azurerm_logic_app_action_custom" "query_changes" {
     type = "Http"
     inputs = {
       method = "POST"
-      uri    = "https://api.loganalytics.azure.com/v1/workspaces/@{body('Read_workspace')?['properties']?['customerId']}/query"
+      uri    = "https://api.loganalytics.io/v1/workspaces/@{body('Read_workspace')?['properties']?['customerId']}/query"
       headers = {
         "Content-Type" = "application/json"
       }
       authentication = {
         type     = "ManagedServiceIdentity"
-        audience = "https://api.loganalytics.azure.com"
+        audience = "https://api.loganalytics.io"
         identity = data.azurerm_user_assigned_identity.cost.id
       }
       body = {
