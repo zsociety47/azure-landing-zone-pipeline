@@ -4,6 +4,8 @@
 # The viewer's sign-in reads Cost Management and the workspace.
 # No identity and no extra role are added for this workbook.
 # Subscription id and workspace id are filled at apply time.
+# One Cost Management call fills DailyCost. The three spend panels
+# read that parameter with Kusto Query Language (KQL).
 
 locals {
   workbook_name = "7c0a57d0-14e2-4b8a-9c31-7b6e5d4a2f10"
@@ -11,24 +13,6 @@ locals {
   cost_query_path = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/providers/Microsoft.CostManagement/query"
 
   workspace_id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${var.platform_resource_group_name}/providers/Microsoft.OperationalInsights/workspaces/log-platform-${var.name_suffix}"
-
-  last7_cost_body = {
-    type      = "ActualCost"
-    timeframe = "Custom"
-    timePeriod = {
-      from = "{SpendRange:startISO}"
-      to   = "{SpendRange:endISO}"
-    }
-    dataset = {
-      granularity = "None"
-      aggregation = {
-        totalCost = {
-          name     = "Cost"
-          function = "Sum"
-        }
-      }
-    }
-  }
 
   workbook_arm_query = {
     version       = "ARMEndpoint/1.0"
@@ -39,6 +23,53 @@ locals {
     urlParams     = [{ key = "api-version", value = "2023-03-01" }]
     batchDisabled = false
   }
+
+  # Live query 24 Dec 2026: Cost, UsageDate, ServiceName, ResourceGroupName, Currency.
+  daily_cost_rows = <<-QUERY
+    let packed = '{DailyCost}';
+    let failed = packed contains 'query failed';
+    let rows = iff(failed or isempty(packed), dynamic([]), todynamic(strcat('[', replace_string(packed, '|', ','), ']')));
+    let n = array_length(rows);
+  QUERY
+
+  spend_by_service_query = <<-QUERY
+    ${local.daily_cost_rows}
+    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    | where n > 0
+    | extend row = rows[i]
+    | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ServiceName = tostring(row[2]), Currency = tostring(row[4])
+    | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
+    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
+    | summarize Cost = sum(Cost) by ServiceName, Currency
+    | order by Cost desc;
+    union (print Message = 'The DailyCost query failed. Spend by service cannot be shown.' | where failed), (spend | where failed == false)
+  QUERY
+
+  spend_by_rg_query = <<-QUERY
+    ${local.daily_cost_rows}
+    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    | where n > 0
+    | extend row = rows[i]
+    | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), ResourceGroupName = tostring(row[3]), Currency = tostring(row[4])
+    | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
+    | where Day >= startofday(todatetime('{SpendRange:startISO}')) and Day <= endofday(todatetime('{SpendRange:endISO}'))
+    | summarize Cost = sum(Cost) by ResourceGroupName, Currency
+    | order by Cost desc;
+    union (print Message = 'The DailyCost query failed. Spend by resource group cannot be shown.' | where failed), (spend | where failed == false)
+  QUERY
+
+  spend_by_week_query = <<-QUERY
+    ${local.daily_cost_rows}
+    let spend = range i from 0 to iff(n == 0, 0, n - 1) step 1
+    | where n > 0
+    | extend row = rows[i]
+    | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), Currency = tostring(row[4])
+    | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
+    | extend WeekStart = startofweek(Day)
+    | summarize Cost = sum(Cost) by WeekStart, Currency
+    | order by WeekStart asc;
+    union (print Message = 'The DailyCost query failed. Spend by week cannot be shown.' | where failed), (spend | where failed == false)
+  QUERY
 }
 
 resource "azurerm_application_insights_workbook" "cost" {
@@ -101,7 +132,8 @@ resource "azurerm_application_insights_workbook" "cost" {
             },
             {
               # Hidden ARM query. Multi-select with every row selected so
-              # the weekly KQL has the daily costs on first open, with no click.
+              # the spend KQL has the daily costs on first open, with no click.
+              # This is the only Cost Management call in the workbook.
               id                 = "a1b2c3d4-1111-4aaa-8bbb-000000000003"
               version            = "KqlParameterItem/1.0"
               name               = "DailyCost"
@@ -127,6 +159,10 @@ resource "azurerm_application_insights_workbook" "cost" {
                         function = "Sum"
                       }
                     }
+                    grouping = [
+                      { type = "Dimension", name = "ServiceName" },
+                      { type = "Dimension", name = "ResourceGroupName" }
+                    ]
                   }
                 })
                 transformers = [{
@@ -157,28 +193,14 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 3
         name = "query-service"
         content = {
-          version = "KqlItem/1.0"
-          query = jsonencode(merge(local.workbook_arm_query, {
-            data = jsonencode(merge(local.last7_cost_body, {
-              dataset = merge(local.last7_cost_body.dataset, {
-                grouping = [{ type = "Dimension", name = "ServiceName" }]
-                sorting  = [{ direction = "descending", name = "Cost" }]
-              })
-            }))
-            transformers = [{
-              type = "jsonpath"
-              settings = {
-                tablePath = "$.properties.rows[*]"
-                columns = [
-                  { columnid = "Cost", path = "$[0]" },
-                  { columnid = "ServiceName", path = "$[1]" },
-                  { columnid = "Currency", path = "$[2]" }
-                ]
-              }
-            }]
-          }))
-          size          = 0
-          queryType     = 12
+          version      = "KqlItem/1.0"
+          query        = local.spend_by_service_query
+          size         = 0
+          queryType    = 0
+          resourceType = "microsoft.operationalinsights/workspaces"
+          crossComponentResources = [
+            local.workspace_id
+          ]
           visualization = "table"
         }
       },
@@ -193,28 +215,14 @@ resource "azurerm_application_insights_workbook" "cost" {
         type = 3
         name = "query-rg"
         content = {
-          version = "KqlItem/1.0"
-          query = jsonencode(merge(local.workbook_arm_query, {
-            data = jsonencode(merge(local.last7_cost_body, {
-              dataset = merge(local.last7_cost_body.dataset, {
-                grouping = [{ type = "Dimension", name = "ResourceGroupName" }]
-                sorting  = [{ direction = "descending", name = "Cost" }]
-              })
-            }))
-            transformers = [{
-              type = "jsonpath"
-              settings = {
-                tablePath = "$.properties.rows[*]"
-                columns = [
-                  { columnid = "Cost", path = "$[0]" },
-                  { columnid = "ResourceGroupName", path = "$[1]" },
-                  { columnid = "Currency", path = "$[2]" }
-                ]
-              }
-            }]
-          }))
-          size          = 0
-          queryType     = 12
+          version      = "KqlItem/1.0"
+          query        = local.spend_by_rg_query
+          size         = 0
+          queryType    = 0
+          resourceType = "microsoft.operationalinsights/workspaces"
+          crossComponentResources = [
+            local.workspace_id
+          ]
           visualization = "table"
         }
       },
@@ -230,19 +238,7 @@ resource "azurerm_application_insights_workbook" "cost" {
         name = "query-week"
         content = {
           version      = "KqlItem/1.0"
-          query        = <<-QUERY
-            let packed = '{DailyCost}';
-            let rows = iff(isempty(packed), dynamic([]), todynamic(strcat('[', replace_string(packed, '|', ','), ']')));
-            let n = array_length(rows);
-            range i from 0 to iff(n == 0, 0, n - 1) step 1
-            | where n > 0
-            | extend row = rows[i]
-            | extend Cost = todouble(row[0]), UsageDate = toint(row[1]), Currency = tostring(row[2])
-            | extend Day = todatetime(strcat(substring(tostring(UsageDate), 0, 4), "-", substring(tostring(UsageDate), 4, 2), "-", substring(tostring(UsageDate), 6, 2)))
-            | extend WeekStart = startofweek(Day)
-            | summarize Cost = sum(Cost) by WeekStart, Currency
-            | order by WeekStart asc
-          QUERY
+          query        = local.spend_by_week_query
           size         = 0
           queryType    = 0
           resourceType = "microsoft.operationalinsights/workspaces"

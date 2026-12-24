@@ -23,10 +23,11 @@ class CostDashboardTest(unittest.TestCase):
         self.assertIn("abs(float(item()?['Change']))", LOCALS)
 
     def test_workbook_transformer_uses_columnid(self):
-        self.assertIn('columnid = "Cost"', WORKBOOK)
-        self.assertIn('columnid = "ServiceName"', WORKBOOK)
-        self.assertIn('columnid = "ResourceGroupName"', WORKBOOK)
-        self.assertNotIn('{ id = "Cost"', WORKBOOK)
+        self.assertIn('columnid = "value"', WORKBOOK)
+        self.assertIn('columnid = "label"', WORKBOOK)
+        self.assertIn('columnid = "selected"', WORKBOOK)
+        self.assertNotIn('{ id = "value"', WORKBOOK)
+        self.assertNotIn('columnid = "Cost"', WORKBOOK)
 
     def test_workbook_time_range_uses_iso(self):
         self.assertIn("{SpendRange:startISO}", WORKBOOK)
@@ -44,6 +45,24 @@ class CostDashboardTest(unittest.TestCase):
         self.assertNotIn("exportParameterName", WORKBOOK)
         self.assertIn("range i from 0 to iff(n == 0, 0, n - 1) step 1", WORKBOOK)
         self.assertNotIn("range i = 0 to", WORKBOOK)
+
+    def test_workbook_has_one_cost_management_query(self):
+        self.assertEqual(WORKBOOK.count("queryType = 12"), 1)
+        self.assertEqual(WORKBOOK.count("Microsoft.CostManagement/query"), 1)
+        self.assertIn('name = "ServiceName"', WORKBOOK)
+        self.assertIn('name = "ResourceGroupName"', WORKBOOK)
+        self.assertIn('granularity = "Daily"', WORKBOOK)
+        self.assertNotIn("last7_cost_body", WORKBOOK)
+        self.assertIn("spend_by_service_query", WORKBOOK)
+        self.assertIn("spend_by_rg_query", WORKBOOK)
+        self.assertIn("spend_by_week_query", WORKBOOK)
+        self.assertIn("{SpendRange:startISO}", WORKBOOK)
+        self.assertIn("The DailyCost query failed. Spend by service cannot be shown.", WORKBOOK)
+        self.assertIn("The DailyCost query failed. Spend by resource group cannot be shown.", WORKBOOK)
+        self.assertIn("The DailyCost query failed. Spend by week cannot be shown.", WORKBOOK)
+        self.assertIn("row[2]", WORKBOOK)
+        self.assertIn("row[3]", WORKBOOK)
+        self.assertIn("row[4]", WORKBOOK)
 
 
 if __name__ == "__main__":
