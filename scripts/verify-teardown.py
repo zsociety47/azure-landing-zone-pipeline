@@ -20,6 +20,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANAGEMENT_TFVARS = ROOT / "infra/environments/management"
 BACKUP_ACCOUNT = f"stbackup{SUFFIX}"
 BACKUP_SCOPE_SUFFIX = f"/storageaccounts/{BACKUP_ACCOUNT}".lower()
+PAGE_ACCOUNT = f"stuptimepage{SUFFIX}"
+PAGE_SCOPE_SUFFIX = f"/storageaccounts/{PAGE_ACCOUNT}".lower()
+HOST_ACCOUNT = f"stuptimehost{SUFFIX}"
 
 failed = False
 
@@ -53,8 +56,8 @@ def backup_log_link_listed():
     return False
 
 
-def leftover_backup_blob_roles():
-    """Storage Blob Data Contributor assignments on stbackupzeon01.
+def leftover_blob_roles(scope_suffix):
+    """Storage Blob Data Contributor assignments on one storage account.
 
     Returns None if the assignment list cannot be read.
     """
@@ -66,10 +69,14 @@ def leftover_backup_blob_roles():
         scope = str(item.get("scope") or "").rstrip("/").lower()
         if (
             item.get("roleDefinitionName") == "Storage Blob Data Contributor"
-            and scope.endswith(BACKUP_SCOPE_SUFFIX)
+            and scope.endswith(scope_suffix)
         ):
             leftover.append(item.get("roleDefinitionName"))
     return leftover
+
+
+def leftover_backup_blob_roles():
+    return leftover_blob_roles(BACKUP_SCOPE_SUFFIX)
 
 
 def tag_keys(tags):
@@ -150,6 +157,16 @@ def main(argv):
               "link still listed" if link_listed else "diagnostic setting still present")
 
         leftover_roles = leftover_backup_blob_roles()
+        check(7, "by-hand Storage Blob Data Contributor is gone",
+              leftover_roles == [],
+              "assignment list unreadable" if leftover_roles is None else leftover_roles)
+
+    if lab == "uptime":
+        host = az("storage", "account", "show", "-g", group_name, "-n", HOST_ACCOUNT)
+        page = az("storage", "account", "show", "-g", group_name, "-n", PAGE_ACCOUNT)
+        check(5, f"{HOST_ACCOUNT} is gone", host is None, "still present")
+        check(6, f"{PAGE_ACCOUNT} is gone", page is None, "still present")
+        leftover_roles = leftover_blob_roles(PAGE_SCOPE_SUFFIX)
         check(7, "by-hand Storage Blob Data Contributor is gone",
               leftover_roles == [],
               "assignment list unreadable" if leftover_roles is None else leftover_roles)

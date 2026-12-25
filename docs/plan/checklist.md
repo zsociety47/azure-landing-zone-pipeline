@@ -11,10 +11,10 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 ## Uptime monitor
 - [x] One-page plan, test page choice and log location
 - [x] Cursor: platform change in a draft pull request
-- [ ] Review and merge
-- [ ] Apply the platform part, then run its verify script
-- [ ] Register the Microsoft.App provider
-- [ ] Approve the labs apply, then run its verify script
+- [x] Review and merge
+- [x] Apply the platform part, then run its verify script
+- [x] Register the Microsoft.App provider
+- [x] Approve the labs apply, then run its verify script
 - [ ] Cursor: monitor code, in its own pull request
 - [ ] Apply, verify, break the page, measure detection time, take screenshots
 - [ ] Teardown and confirm the group is empty
