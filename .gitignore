@@ -17,3 +17,6 @@ parameters.local.*
 
 # local editor rules, kept off the public repo
 .cursor/
+
+# Python cache
+__pycache__/

@@ -4,13 +4,18 @@
 
 Not recorded yet.
 
-**Author:** Zeon Stewart, [LinkedIn](LINKEDIN_LINK_HERE)
+**Author:** Zeon Stewart
+
+## Plans and diagrams
+
+[Build order, lab plans and diagrams](docs/README.md)
 
 ## At a glance
 
-- **What it is:** a scaled-down Azure landing zone for regulated (financial services style) workloads, written in Terraform and delivered through GitHub Actions with OpenID Connect (OIDC), so no secrets are stored.
+- **What it is:** a scaled-down Azure landing zone for a healthcare migration story: a made-up health system moves newly bought clinics into Azure (designed with HIPAA, the Health Insurance Portability and Accountability Act, safeguards in mind; sample data only), written in Terraform and delivered through GitHub Actions with OpenID Connect (OIDC), so no secrets are stored.
 - **What's automated:** the shared platform owns logging, budget, policy and identity, and it vends each lab a resource group with identities and the access that lab asked for. Labs deploy only their own resources on top of it.
 - **Why it's secure:** GitHub proves who it is with OpenID Connect. No secrets are stored. The alert address is not in the repository.
+- **Status, 25 December 2026:** the cost lab is applied again, with a daily cost email. Still to prove: a match against Azure Cost analysis and two scheduled emails. The result below describes the first build.
 - **Result:** stages 1, 2 and 3 are applied. The platform budget stays at $25. The cost lab was built, checked, and torn down. `python3 scripts/verify-labs.py` printed 11 of 11 PASS while the lab was up. A manual Logic App run succeeded and the cost email arrived. An action-group Budget sample failed, and `alert-logic-cost-failed` fired. After destroy, `lab-teardown` ran the four teardown checks and they printed PASS. There is one clean build-and-destroy run so far. The nightly schedule is still off. The cost lab is currently torn down. The real budget has not fired. The budget alert email (`step-09d`) is still to be captured.
 
 Part of [Cloud Projects](https://github.com/zsociety47/cloud-projects). Technical details are in [Technical findings](#technical-findings) at the bottom.
@@ -111,7 +116,7 @@ A later run on 24 Dec succeeded with the readable cost email. The budget alert e
 
 ### Step 12: Clean up when you're done
 
-The cost lab is currently torn down. The order that ran was: take `ag-cost-logic` off the platform budget, apply management, plan the cost lab teardown, destroy, then run the four teardown checks. Those four checks now run inside `lab-teardown` after a successful destroy. The destroy printed `3 destroyed`. Checks 01 to 04 printed PASS. There is one clean build-and-destroy run so far. The nightly schedule is still off. The platform budget stays at $25.
+After the first build, the cost lab was torn down. The order that ran was: take `ag-cost-logic` off the platform budget, apply management, plan the cost lab teardown, destroy, then run the four teardown checks. Those four checks now run inside `lab-teardown` after a successful destroy. The destroy printed `3 destroyed`. Checks 01 to 04 printed PASS. There is one clean build-and-destroy run so far. The nightly schedule is still off. The platform budget stays at $25.
 
 ![Management apply after the budget is unhooked](docs/screenshots/step-10a-budget-unhooked.png)
 ![Teardown plan](docs/screenshots/step-10b-teardown-plan.png)
@@ -196,7 +201,7 @@ Upcoming. Nothing is listed as built unless a verify script or dated screenshot 
 
 ## Cost
 
-The platform budget stays at $25. The cost lab is currently torn down. The platform and state storage stay up. The firewall is off by default.
+The platform budget stays at $25. The cost lab is applied as of 25 December 2026. The platform and state storage stay up. The firewall is off by default.
 
 ## Going further
 
