@@ -73,6 +73,18 @@ class LabWorkflowTest(unittest.TestCase):
         self.assertIn(line, apply)
         self.assertIn(line, TEARDOWN)
 
+    def test_alert_phone_on_plan_apply_and_teardown(self):
+        line = "TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}"
+        self.assertIn(line, LAB)
+        self.assertIn(line, TEARDOWN)
+
+    def test_uptime_publish_runs_after_apply(self):
+        apply_at = LAB.index("name: Plan again, then apply if the list matches")
+        publish_at = LAB.index("name: Publish uptime function code")
+        self.assertLess(apply_at, publish_at)
+        self.assertIn("if: inputs.lab == 'uptime'", LAB)
+
+
 
 if __name__ == "__main__":
     unittest.main()

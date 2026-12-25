@@ -160,5 +160,63 @@ class VerifyBackupTeardownTest(unittest.TestCase):
         self.assertIn("07  by-hand Storage Blob Data Contributor is gone: PASS", output)
 
 
+def uptime_clean_az(*args):
+    if args[:2] == ("account", "show"):
+        return {"id": "example"}
+    if args[:2] == ("group", "show"):
+        return {
+            "name": "rg-uptime-zeon01",
+            "tags": {
+                "owner": "zeon",
+                "project": "azure-landing-zone-pipeline",
+                "expires-on": "2027-01-31",
+            },
+        }
+    if args[:2] == ("resource", "list"):
+        return [
+            {"name": "id-plan-uptime"},
+            {"name": "id-workload-uptime"},
+            {"name": "uami-uptime"},
+        ]
+    if args[:3] == ("storage", "account", "show"):
+        return None
+    if args[:3] == ("storage", "container-rm", "show"):
+        return {"name": "lab-uptime"}
+    if args[:3] == ("storage", "blob", "show"):
+        return {"name": "landing-zone-uptime.tfstate"}
+    if args[:3] == ("role", "assignment", "list"):
+        return []
+    return {"name": "present"}
+
+
+class VerifyUptimeTeardownTest(unittest.TestCase):
+    def test_page_account_gone_with_leftover_role_fails(self):
+        def fake_az(*args):
+            if args[:3] == ("role", "assignment", "list"):
+                return [{
+                    "roleDefinitionName": "Storage Blob Data Contributor",
+                    "scope": "/subscriptions/example/resourceGroups/rg-uptime-zeon01/providers/Microsoft.Storage/storageAccounts/stuptimepagezeon01",
+                }]
+            return uptime_clean_az(*args)
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "uptime"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("07  by-hand Storage Blob Data Contributor is gone: FAIL", output)
+        self.assertNotIn("/subscriptions/", output)
+
+    def test_clean_uptime_teardown_passes(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=uptime_clean_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "uptime"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("05  stuptimehostzeon01 is gone: PASS", output)
+        self.assertIn("06  stuptimepagezeon01 is gone: PASS", output)
+        self.assertIn("07  by-hand Storage Blob Data Contributor is gone: PASS", output)
+
+
 if __name__ == "__main__":
     unittest.main()

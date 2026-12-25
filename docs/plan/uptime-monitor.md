@@ -42,11 +42,11 @@ F -. later .-> I["Inventory app health address"]
 - Before destroying the inventory lab, remove its target so the monitor does not raise false alerts.
 - Choose the database tier with this in mind: a check every 5 minutes may keep a pause-when-idle database awake and raise cost.
 
-## To check before writing the build prompt
-- The Microsoft.App resource provider is not registered (checked 25 December). Registering it is a platform change to approve first.
-- Linking to the shared workspace in the same subscription should need no extra access, and alerts scoped to the monitor's own Application Insights should need none either (assumed; prove in the plan run).
-- Sending logs by identity needs the Monitoring Metrics Publisher role for the monitor's identity, so it joins the platform change.
-- The deploy identity has Contributor only. Confirm in the build that this is enough to switch on the static website; the operator uploads the page by hand.
-- Current price of the web test and of text messages.
+## Checks before the build (25 December)
+- The Microsoft.App resource provider is registered, and the monitor's identity holds its two roles.
+- Static website: the Azure action it needs is in the deploy identity's Contributor role (Microsoft documentation). The first apply proves it.
+- Logs: the shared workspace allows access by resource, so alerts can be scoped to the monitor's own Application Insights. The apply proves no extra grant is needed (assumed until then).
+- Prices, East US list: web test $0.0005 per run (five locations every 5 minutes is about $0.03 an hour); United States texts are free for the first 100 a month, then $0.00645; a 5-minute log alert rule is $1.50 a month.
+- The shared workspace has a 0.1 GB daily cap. If it is reached, checks stop being logged and the checks-stopped alert would fire.
 
 **Teardown:** destroy the lab after the proofs, then confirm its resource group is empty.
