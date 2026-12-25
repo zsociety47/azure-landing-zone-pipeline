@@ -39,6 +39,7 @@ variable "subscription_roles" {
         "Log Analytics Reader",
         "Log Analytics Data Reader",
         "Monitoring Reader",
+        "Monitoring Metrics Publisher",
       ], role)
     ])
     error_message = "Each subscription role must be on the allow-list that matches grantable_role_names."
@@ -63,6 +64,7 @@ variable "workspace_roles" {
         "Log Analytics Reader",
         "Log Analytics Data Reader",
         "Monitoring Reader",
+        "Monitoring Metrics Publisher",
       ], role)
     ])
     error_message = "Each workspace role must be on the allow-list that matches grantable_role_names."
@@ -87,6 +89,7 @@ variable "group_roles" {
         "Log Analytics Reader",
         "Log Analytics Data Reader",
         "Monitoring Reader",
+        "Monitoring Metrics Publisher",
       ], role)
     ])
     error_message = "Each group role must be on the allow-list that matches grantable_role_names."
