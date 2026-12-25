@@ -77,6 +77,21 @@ class CostDashboardTest(unittest.TestCase):
         week_query = WORKBOOK.split("spend_by_week_query")[1].split("QUERY")[1]
         self.assertNotIn("{SpendRange:startISO}", week_query)
 
+    def test_change_count_tile_uses_label_and_count(self):
+        self.assertIn('visualization = "tiles"', WORKBOOK)
+        self.assertIn("tileSettings", WORKBOOK)
+        self.assertIn('columnMatch = "Label"', WORKBOOK)
+        self.assertIn('columnMatch = "Count"', WORKBOOK)
+        self.assertIn("formatter   = 12", WORKBOOK)
+        self.assertIn("| count", LOCALS)
+        self.assertIn('| extend Label = "Changes this month"', LOCALS)
+        title = WORKBOOK.split("titleContent")[1].split("leftContent")[0]
+        left = WORKBOOK.split("leftContent")[1].split("showBorder")[0]
+        self.assertIn('columnMatch = "Label"', title)
+        self.assertNotIn('columnMatch = "Count"', title)
+        self.assertIn('columnMatch = "Count"', left)
+        self.assertIn("formatter   = 12", left)
+
 
 if __name__ == "__main__":
     unittest.main()

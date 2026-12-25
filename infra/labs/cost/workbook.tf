@@ -270,6 +270,20 @@ resource "azurerm_application_insights_workbook" "cost" {
             local.workspace_id
           ]
           visualization = "tiles"
+          tileSettings = {
+            titleContent = {
+              columnMatch = "Label"
+              formatter   = 1
+            }
+            leftContent = {
+              columnMatch = "Count"
+              formatter   = 12
+              formatOptions = {
+                palette = "auto"
+              }
+            }
+            showBorder = true
+          }
         }
       },
       {

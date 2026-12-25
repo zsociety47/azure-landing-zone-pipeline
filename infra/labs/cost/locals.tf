@@ -54,6 +54,7 @@ locals {
     | extend Resource = iff(array_length(ResourceIdParts) <= 3 or isempty(tostring(ResourceIdParts[(-1)])), "(subscription)", tostring(ResourceIdParts[(-1)]))
     | summarize TimeGenerated = max(TimeGenerated) by CorrelationId, OperationNameValue, Resource
     | count
+    | extend Label = "Changes this month"
   QUERY
 
   # AzureActivity columns from the Microsoft table reference:
