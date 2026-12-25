@@ -7,6 +7,7 @@ Side effects: none. Does not print subscription, tenant, client or principal ids
 On a failed tag check, prints tag keys only. Does not print az error text.
 """
 import json
+import pathlib
 import re
 import subprocess
 import sys
@@ -15,6 +16,10 @@ SUFFIX = "zeon01"
 LAB_STATE_RG = f"rg-labstate-{SUFFIX}"
 LAB_ACCOUNT = f"stlabstate{SUFFIX}"
 NAME = re.compile(r"^[a-z0-9]{3,12}$")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MANAGEMENT_TFVARS = ROOT / "infra/environments/management"
+BACKUP_ACCOUNT = f"stbackup{SUFFIX}"
+BACKUP_SCOPE_SUFFIX = f"/storageaccounts/{BACKUP_ACCOUNT}".lower()
 
 failed = False
 
@@ -28,6 +33,43 @@ def az(*args):
         return json.loads(run.stdout)
     except json.JSONDecodeError:
         return None
+
+
+def backup_log_link_listed():
+    """True if any management auto.tfvars.json still lists a backup/ log link."""
+    files = sorted(MANAGEMENT_TFVARS.glob("*.auto.tfvars.json"))
+    if not files:
+        return True
+    for path in files:
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            return True
+        entries = data.get("lab_storage_log_links") or []
+        if not isinstance(entries, list):
+            return True
+        if any(isinstance(entry, str) and entry.startswith("backup/") for entry in entries):
+            return True
+    return False
+
+
+def leftover_backup_blob_roles():
+    """Storage Blob Data Contributor assignments on stbackupzeon01.
+
+    Returns None if the assignment list cannot be read.
+    """
+    assignments = az("role", "assignment", "list", "--all")
+    if not isinstance(assignments, list):
+        return None
+    leftover = []
+    for item in assignments:
+        scope = str(item.get("scope") or "").rstrip("/").lower()
+        if (
+            item.get("roleDefinitionName") == "Storage Blob Data Contributor"
+            and scope.endswith(BACKUP_SCOPE_SUFFIX)
+        ):
+            leftover.append(item.get("roleDefinitionName"))
+    return leftover
 
 
 def tag_keys(tags):
@@ -79,6 +121,38 @@ def main(argv):
               "--container-name", container, "--name", blob_name,
               "--auth-mode", "login")
     check(4, f"state blob {blob_name} still exists in {container}", blob is not None)
+
+    if lab == "backup":
+        account_name = BACKUP_ACCOUNT
+        account = az("storage", "account", "show", "-g", group_name, "-n", account_name)
+        check(5, f"{account_name} is gone", account is None, "still present")
+
+        link_listed = backup_log_link_listed()
+        setting_present = False
+        if account is not None:
+            # Build the blob service id from names. Do not print it.
+            subscription = az("account", "show") or {}
+            sub_id = subscription.get("id")
+            if not sub_id:
+                setting_present = True
+            else:
+                target = (
+                    f"/subscriptions/{sub_id}/resourceGroups/{group_name}"
+                    f"/providers/Microsoft.Storage/storageAccounts/{account_name}"
+                    f"/blobServices/default"
+                )
+                setting = az("monitor", "diagnostic-settings", "show",
+                             "--name", f"diag-backup-blob-{SUFFIX}",
+                             "--resource", target)
+                setting_present = setting is not None
+        check(6, "backup log link is off and the diagnostic setting is gone",
+              (not link_listed) and (not setting_present),
+              "link still listed" if link_listed else "diagnostic setting still present")
+
+        leftover_roles = leftover_backup_blob_roles()
+        check(7, "by-hand Storage Blob Data Contributor is gone",
+              leftover_roles == [],
+              "assignment list unreadable" if leftover_roles is None else leftover_roles)
 
     return 1 if failed else 0
 

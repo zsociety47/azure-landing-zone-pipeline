@@ -36,7 +36,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Status:** designed, not built.
 
 - [ ] Storage account, sign-in by identity only, no stored keys
-- [ ] Old versions and deleted files kept 30 days, lifecycle tiers, second-region copy
+- [ ] Old versions kept 365 days; soft delete 30 days; lifecycle tiers; second-region copy
 - [ ] Platform links the storage logs to the shared workspace
 - [ ] Log-based alert when uploads stop (the brief's metric alert is left out, and the write-up says so)
 - [ ] Daily confirmation email with real numbers, plus an alert if it fails

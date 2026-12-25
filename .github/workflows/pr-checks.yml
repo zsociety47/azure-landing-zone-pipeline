@@ -45,6 +45,11 @@ jobs:
           terraform -chdir=infra/environments/labs init -backend=false -input=false
           terraform -chdir=infra/environments/labs validate
 
+      - name: Validate backup lab
+        run: |
+          terraform -chdir=infra/labs/backup init -backend=false -input=false
+          terraform -chdir=infra/labs/backup validate
+
       - name: Python tests
         run: python3 -m unittest discover -s scripts/tests
 

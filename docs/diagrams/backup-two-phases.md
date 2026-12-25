@@ -16,7 +16,7 @@ subgraph PT["Platform today"]
 end
 subgraph P1["Phase 1: cloud files"]
   up["Sample records uploaded<br/>public address, identity sign-in only"]
-  st[("Storage account: no stored keys,<br/>old versions, undelete,<br/>second-region copy")]
+  st[("Storage account: no stored keys,<br/>old versions, soft delete,<br/>second-region copy")]
   proof["Restore by runbook after overwrite<br/>and delete: fingerprints match"]
   tier["Cheaper tiers at 30 and 90 days"]
   mail["Daily email with real numbers,<br/>plus failed-run alert"]

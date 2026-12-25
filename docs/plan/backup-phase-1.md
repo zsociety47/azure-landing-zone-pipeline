@@ -16,13 +16,17 @@ Draft, 24 December 2026. Cloud files only. Nothing is built yet. Designed with H
 | Logs show what happened | Query for the upload and delete | Script fails if the result is empty | No |
 | Teardown leaves nothing behind | Run teardown | Teardown check passes | No |
 
-## Still open
+## Decided
 
 - Decided 25 December: old versions are removed at 365 days. Azure counts the age from when the version was written, so a file close to 365 days old has little protection after an overwrite or delete. The recovery runbook must say this.
 - Decided 25 December: test files are uploaded by a script, run by hand with identity sign-in, which makes made-up files and saves their fingerprints.
 - Decided 25 December: the daily email is sent by a Logic App in the lab, using the platform's shared Outlook connection (the same pattern as the cost lab).
-- Whether the alert fires when there is no data at all (not yet checked).
-- Decided 25 December: the platform creates the storage log link through a switch in its lab list, off by default. It is turned on after the lab's first apply (then the platform's lab setup is applied again) and turned off before teardown. No code exists yet.
+- Decided 25 December: the platform creates the storage log link from its management code, through a switch that is off by default. It is turned on after the lab's first apply and off before teardown. That code is applied by an identity that can already create it.
 - Decided 25 December: file access is one role (Storage Blob Data Contributor) granted by hand on this one storage account after it is built. It is removed before teardown, and the teardown check confirms it is gone.
 - Decided 25 December: soft delete keeps deleted versions for 30 days.
 - Decided 25 December: one container, with the name prefixes `documents/`, `database-exports/` and `application-files/`.
+- Decided 25 December: the uploads-stopped alert reads the storage account, not the shared log store, so no identity gets a new permission.
+
+## Still open
+
+- Whether the alert fires when there is no data at all (not yet checked).
