@@ -34,6 +34,24 @@ az storage blob upload \
 
 3. Run `python3 scripts/verify-uptime.py`.
 
+4. Prove each alert query runs against Application Insights. These commands are not run until the monitor is applied.
+
+```bash
+az monitor app-insights query \
+  --app appi-uptime-zeon01 \
+  --resource-group rg-uptime-zeon01 \
+  --offset 10m \
+  --analytics-query 'traces | where timestamp > ago(10m) | where message startswith "UPTIME_CHECK " | extend payload = parse_json(trim_start("UPTIME_CHECK ", message)) | where tobool(payload.ok) == false | project timestamp, target = tostring(payload.target), reason = tostring(payload.reason), status = toint(payload.status)'
+
+az monitor app-insights query \
+  --app appi-uptime-zeon01 \
+  --resource-group rg-uptime-zeon01 \
+  --offset 15m \
+  --analytics-query 'print Checks = toscalar(traces | where timestamp > ago(15m) | where message startswith "UPTIME_CHECK " | summarize count()) | where Checks == 0'
+```
+
+A query that fails to run is a stop. After a healthy check, the page-down query should return 0 rows. The checks-stopped query should return 0 rows once check lines have arrived, and 1 row while no check lines have arrived.
+
 ## Break the page
 
 Overwrite `index.html` with a body that does not contain `Clinic status: open`. Note the time. Expect the page-down email and text. Restore the original file from `infra/labs/uptime/site/index.html`.

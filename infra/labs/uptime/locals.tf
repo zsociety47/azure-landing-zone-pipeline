@@ -24,22 +24,25 @@ locals {
 
   platform_workspace_id = "/subscriptions/${data.azurerm_client_config.current.subscription_id}/resourceGroups/${var.platform_resource_group_name}/providers/Microsoft.OperationalInsights/workspaces/log-platform-${var.name_suffix}"
 
-  # One structured line per target. The query names the target.
+  # Application Insights scope uses traces, timestamp, and message.
+  # The 10 minute lookback covers a late check line. After restore, a failed
+  # line can keep the page-down alert open for up to 10 minutes, plus one
+  # 5 minute evaluation.
   page_down_query = <<-QUERY
-    AppTraces
-    | where TimeGenerated > ago(5m)
-    | where Message startswith "UPTIME_CHECK "
-    | extend payload = parse_json(trim_start("UPTIME_CHECK ", Message))
+    traces
+    | where timestamp > ago(10m)
+    | where message startswith "UPTIME_CHECK "
+    | extend payload = parse_json(trim_start("UPTIME_CHECK ", message))
     | where tobool(payload.ok) == false
-    | project TimeGenerated, target = tostring(payload.target), reason = tostring(payload.reason), status = toint(payload.status)
+    | project timestamp, target = tostring(payload.target), reason = tostring(payload.reason), status = toint(payload.status)
   QUERY
 
-  # Empty AppTraces still yields Checks = 0, so a silent function fires.
+  # Empty traces still yields Checks = 0, so a silent function fires.
   checks_stopped_query = <<-QUERY
     print Checks = toscalar(
-        AppTraces
-        | where TimeGenerated > ago(15m)
-        | where Message startswith "UPTIME_CHECK "
+        traces
+        | where timestamp > ago(15m)
+        | where message startswith "UPTIME_CHECK "
         | summarize count()
     )
     | where Checks == 0

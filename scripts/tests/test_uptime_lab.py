@@ -34,8 +34,23 @@ class UptimeLabTest(unittest.TestCase):
     def test_alerts_scope_to_insights_and_name_the_target(self):
         self.assertIn("scopes                  = [azurerm_application_insights.uptime.id]", ALERTS)
         self.assertIn("target = tostring(payload.target)", LOCALS)
+        self.assertIn("ago(10m)", LOCALS)
         self.assertIn("ago(15m)", LOCALS)
+        self.assertIn("window_duration         = \"PT10M\"", ALERTS)
+        self.assertEqual(ALERTS.count("skip_query_validation   = false"), 2)
+        self.assertIn("traces", LOCALS)
+        self.assertIn("timestamp", LOCALS)
+        self.assertIn("message startswith", LOCALS)
+        self.assertNotIn("AppTraces", LOCALS)
+        self.assertNotIn("TimeGenerated", LOCALS)
         self.assertNotIn("ag-platform", ALERTS)
+
+    def test_publish_requests_remote_build_and_lists_the_function(self):
+        publish = (ROOT / "scripts/publish-uptime.py").read_text()
+        self.assertIn('"--build-remote", "true"', publish)
+        self.assertIn("uptime_check", publish)
+        self.assertIn("functionapp\", \"function\", \"list\"", publish)
+        self.assertIn("def redact", publish)
 
     def test_web_test_is_off_by_default(self):
         self.assertIn("count = var.web_test_enabled ? 1 : 0", WEBTEST)

@@ -15,7 +15,10 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Apply the platform part, then run its verify script
 - [x] Register the Microsoft.App provider
 - [x] Approve the labs apply, then run its verify script
-- [ ] Cursor: monitor code, in its own pull request
+- [x] Cursor: monitor code built, committed and pushed
+- [x] Review fixes: alert queries, alert window, publish step
+- [ ] Set the alert phone secret (lab-plan-uptime, lab-apply-uptime, lab-teardown)
+- [ ] Pull request for the monitor code, reviewed and merged
 - [ ] Apply, verify, break the page, measure detection time, take screenshots
 - [ ] Teardown and confirm the group is empty
 

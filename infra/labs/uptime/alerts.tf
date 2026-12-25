@@ -22,21 +22,22 @@ resource "azurerm_monitor_action_group" "uptime" {
 }
 
 # Scoped to Application Insights so the apply identity needs no
-# workspace role. skip_query_validation lets the rule exist before
-# any check lines arrive. auto_mitigation_enabled makes it stateful.
+# workspace role. Query validation stays on, so Azure checks the
+# traces query at apply. auto_mitigation_enabled makes it stateful.
+# Whether an empty component accepts that create is proved by the first apply.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "page_down" {
   name                = local.page_down_alert_name
   resource_group_name = data.azurerm_resource_group.lab.name
   location            = data.azurerm_resource_group.lab.location
 
   evaluation_frequency    = "PT5M"
-  window_duration         = "PT5M"
+  window_duration         = "PT10M"
   scopes                  = [azurerm_application_insights.uptime.id]
   severity                = 2
   description             = "A monitored page failed its status or content check. The query result names the target."
   display_name            = local.page_down_alert_name
   enabled                 = true
-  skip_query_validation   = true
+  skip_query_validation   = false
   auto_mitigation_enabled = true
 
   criteria {
@@ -70,7 +71,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "checks_stopped" {
   description             = "No uptime check line arrived in the last 15 minutes."
   display_name            = local.checks_stopped_alert_name
   enabled                 = true
-  skip_query_validation   = true
+  skip_query_validation   = false
   auto_mitigation_enabled = true
 
   criteria {
