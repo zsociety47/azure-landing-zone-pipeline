@@ -2,6 +2,7 @@
 
 | What | File |
 |---|---|
+| Azure landing zone, the whole plan | [plan/landing-zone.md](plan/landing-zone.md) |
 | Build order for the lab series | [plan/build-order.md](plan/build-order.md) |
 | Backup lab phase 1, one page | [plan/backup-phase-1.md](plan/backup-phase-1.md) |
 | Backup phase 1 recovery runbook | [runbook-backup-phase-1.md](runbook-backup-phase-1.md) |
