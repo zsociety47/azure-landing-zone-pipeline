@@ -27,7 +27,8 @@ TAGS = {"owner": "zeon", "project": "azure-landing-zone-pipeline"}
 GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Storage Blob Data Contributor", "Storage Blob Data Owner",
              "Cost Management Reader", "Log Analytics Reader",
-             "Log Analytics Data Reader", "Monitoring Reader"]
+             "Log Analytics Data Reader", "Monitoring Reader",
+             "Monitoring Metrics Publisher"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
@@ -178,7 +179,7 @@ guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE]
 listed = {g.strip() for part in condition.split("GuidEquals {")[1:]
           for g in part.split("}")[0].split(",")}
 check(12, "role granting is limited to the allow-list and to app identities, on add and remove",
-      len(guids) == 10 and listed == set(guids)
+      len(guids) == len(GRANTABLE) + 1 and listed == set(guids)
       and condition.count("'ServicePrincipal'") == 2
       and "roleAssignments/write" in condition and "roleAssignments/delete" in condition)
 
@@ -214,7 +215,7 @@ labs_listed = {g.strip() for part in labs_condition.split("GuidEquals {")[1:]
 callback_guids = {r["name"] for r in (az("role", "definition", "list", "--name", CALLBACK_ROLE) or [])}
 platform_links_guids = {r["name"] for r in (az("role", "definition", "list", "--name", PLATFORM_LINKS_ROLE) or [])}
 check(18, "id-labs role granting is the platform allow-list plus the callback URL and platform links roles, and only to app identities",
-      len(labs_guids) == 12 and labs_listed == set(labs_guids)
+      len(labs_guids) == len(GRANTABLE) + 3 and labs_listed == set(labs_guids)
       and labs_condition.count("'ServicePrincipal'") == 2
       and "roleAssignments/write" in labs_condition and "roleAssignments/delete" in labs_condition
       and callback_guids.isdisjoint(listed) and platform_links_guids.isdisjoint(listed) and condition != "")

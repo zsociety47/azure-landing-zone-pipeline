@@ -176,6 +176,23 @@ run "assigns_group_role_when_listed" {
   }
 }
 
+run "assigns_metrics_publisher_group_role_when_listed" {
+  command = plan
+
+  variables {
+    group_roles = ["Monitoring Metrics Publisher"]
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.uami_group) == 1 &&
+      azurerm_role_assignment.uami_group["Monitoring Metrics Publisher"].role_definition_name == "Monitoring Metrics Publisher" &&
+      azurerm_role_assignment.uami_group["Monitoring Metrics Publisher"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01"
+    )
+    error_message = "uami must get Monitoring Metrics Publisher on the lab group only."
+  }
+}
+
 run "rejects_group_role_outside_allow_list" {
   command = plan
 

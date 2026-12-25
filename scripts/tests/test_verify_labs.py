@@ -42,6 +42,18 @@ class VerifyLabsTest(unittest.TestCase):
         })
         self.assertEqual(want, [("Storage Blob Data Owner", "lab group")])
 
+    def test_uptime_group_roles_include_metrics_publisher(self):
+        want = mod.uami_role_wants({
+            "group_roles": ["Storage Blob Data Owner", "Monitoring Metrics Publisher"],
+        })
+        self.assertEqual(
+            want,
+            [
+                ("Monitoring Metrics Publisher", "lab group"),
+                ("Storage Blob Data Owner", "lab group"),
+            ],
+        )
+
     def test_backup_wants_workspace_role_only(self):
         want = mod.uami_role_wants({
             "workspace_roles": ["Log Analytics Data Reader"],

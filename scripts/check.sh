@@ -31,7 +31,7 @@ python3 -c '
 import pathlib, sys
 for name in sys.argv[1:]:
     compile(pathlib.Path(name).read_text(), name, "exec")
-' scripts/terraform-public.py scripts/verify-management.py scripts/verify-platform.py scripts/verify-labs.py scripts/verify-teardown.py scripts/verify-backup.py scripts/verify-backup-restore.py scripts/upload-backup.py scripts/teardown-targets.py scripts/teardown-state.py scripts/tests/test_teardown_targets.py scripts/tests/test_teardown_state.py scripts/tests/test_lab_workflow.py scripts/tests/test_verify_labs.py scripts/tests/test_verify_teardown.py scripts/tests/test_cost_dashboard.py scripts/tests/test_backup_lab.py scripts/test-tag-policy.py
+' scripts/terraform-public.py scripts/verify-management.py scripts/verify-platform.py scripts/verify-labs.py scripts/verify-teardown.py scripts/verify-backup.py scripts/verify-backup-restore.py scripts/upload-backup.py scripts/teardown-targets.py scripts/teardown-state.py scripts/tests/test_teardown_targets.py scripts/tests/test_teardown_state.py scripts/tests/test_lab_workflow.py scripts/tests/test_verify_labs.py scripts/tests/test_verify_teardown.py scripts/tests/test_cost_dashboard.py scripts/tests/test_backup_lab.py scripts/tests/test_uptime_platform.py scripts/test-tag-policy.py
 
 echo "== shell"
 bash -n scripts/new-lab-github.sh

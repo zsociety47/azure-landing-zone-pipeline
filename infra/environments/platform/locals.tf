@@ -25,5 +25,6 @@ locals {
     "Log Analytics Reader",
     "Log Analytics Data Reader",
     "Monitoring Reader",
+    "Monitoring Metrics Publisher",
   ])
 }
