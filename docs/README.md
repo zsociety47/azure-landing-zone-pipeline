@@ -4,7 +4,9 @@
 |---|---|
 | Build order for the lab series | [plan/build-order.md](plan/build-order.md) |
 | Backup lab phase 1, one page | [plan/backup-phase-1.md](plan/backup-phase-1.md) |
+| Backup phase 1 recovery runbook | [runbook-backup-phase-1.md](runbook-backup-phase-1.md) |
 | The lab series on one platform | [diagrams/lab-series.md](diagrams/lab-series.md) |
+| Backup lab phase 1, plain and technical | [diagrams/backup-phase-1.md](diagrams/backup-phase-1.md) |
 | Backup lab, two phases | [diagrams/backup-two-phases.md](diagrams/backup-two-phases.md) |
 | Backup in everyday words | [diagrams/backup-recovery.md](diagrams/backup-recovery.md) |
 | Network, hub and spoke (design) | [diagrams/network-hub-spoke.md](diagrams/network-hub-spoke.md) |

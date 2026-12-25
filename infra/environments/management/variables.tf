@@ -61,6 +61,25 @@ variable "lab_action_groups" {
   }
 }
 
+variable "lab_storage_log_links" {
+  description = "Lab storage accounts whose blob logs go to the platform workspace. Each entry is <lab>/<storage account name>. Empty means off."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for entry in var.lab_storage_log_links :
+      can(regex("^[a-z0-9]{3,12}/[a-z0-9]{3,24}$", entry))
+    ])
+    error_message = "Each lab_storage_log_links entry is <lab>/<storage account name>."
+  }
+
+  validation {
+    condition     = length(var.lab_storage_log_links) == length(toset(var.lab_storage_log_links))
+    error_message = "lab_storage_log_links entries must be unique."
+  }
+}
+
 variable "tag_policy_effect" {
   description = "Effect for the lab resource group tag rule. The other policies stay Audit."
   type        = string
