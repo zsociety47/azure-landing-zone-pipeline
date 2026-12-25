@@ -63,6 +63,17 @@ resource "azurerm_logic_app_action_custom" "query_last7" {
         audience = "https://management.azure.com/"
         identity = data.azurerm_user_assigned_identity.cost.id
       }
+      # Default HTTP retries wait 5 to 45 seconds. The 25 Dec 8:00 AM run
+      # used all 4 default retries on HTTP 429. Longer exponential waits
+      # give Cost Management more time. A retry policy also retries 408
+      # and 5xx, not only 429.
+      retryPolicy = {
+        type            = "exponential"
+        count           = 8
+        interval        = "PT30S"
+        minimumInterval = "PT30S"
+        maximumInterval = "PT5M"
+      }
       body = {
         type      = "ActualCost"
         timeframe = "Custom"
@@ -101,6 +112,10 @@ resource "azurerm_logic_app_action_custom" "query_prev7" {
   name         = "Query_prev7"
   logic_app_id = azurerm_logic_app_workflow.daily.id
 
+  depends_on = [
+    azurerm_logic_app_action_custom.query_last7,
+  ]
+
   body = jsonencode({
     type = "Http"
     inputs = {
@@ -113,6 +128,13 @@ resource "azurerm_logic_app_action_custom" "query_prev7" {
         type     = "ManagedServiceIdentity"
         audience = "https://management.azure.com/"
         identity = data.azurerm_user_assigned_identity.cost.id
+      }
+      retryPolicy = {
+        type            = "exponential"
+        count           = 8
+        interval        = "PT30S"
+        minimumInterval = "PT30S"
+        maximumInterval = "PT5M"
       }
       body = {
         type      = "ActualCost"
@@ -144,7 +166,9 @@ resource "azurerm_logic_app_action_custom" "query_prev7" {
         }
       }
     }
-    runAfter = {}
+    runAfter = {
+      Query_last7 = ["Succeeded"]
+    }
   })
 }
 
@@ -302,7 +326,7 @@ resource "azurerm_logic_app_action_custom" "join_services" {
 
   body = jsonencode({
     type    = "Foreach"
-    foreach = "@body('Compose_services')"
+    foreach = "@outputs('Compose_services')"
     actions = {
       Filter_last7 = {
         type = "Query"

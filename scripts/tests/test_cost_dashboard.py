@@ -19,8 +19,30 @@ class CostDashboardTest(unittest.TestCase):
     def test_zero_prints_as_zero_dollars(self):
         self.assertIn("equals(float(item()?['Last7']), 0)", LOCALS)
         self.assertIn("'$0.00'", LOCALS)
-        self.assertIn("abs(float(item()?['Last7']))", LOCALS)
-        self.assertIn("abs(float(item()?['Change']))", LOCALS)
+        self.assertNotIn("abs(", LOCALS)
+        self.assertIn(
+            "if(less(float(item()?['Last7']), 0), sub(0, float(item()?['Last7'])), float(item()?['Last7']))",
+            LOCALS,
+        )
+        self.assertIn(
+            "if(less(float(item()?['Change']), 0), sub(0, float(item()?['Change'])), float(item()?['Change']))",
+            LOCALS,
+        )
+
+    def test_join_services_reads_compose_outputs(self):
+        self.assertIn('foreach = "@outputs(\'Compose_services\')"', LOGIC)
+        self.assertNotIn("body('Compose_services')", LOGIC)
+        self.assertNotIn("body('Compose_last7_cost')", LOGIC)
+        self.assertNotIn("body('Compose_prev7_cost')", LOGIC)
+
+    def test_prev7_query_runs_after_last7(self):
+        prev = LOGIC.split('name         = "Query_prev7"')[1].split(
+            'name         = "Select_last7"'
+        )[0]
+        self.assertIn("Query_last7 = [\"Succeeded\"]", prev)
+        self.assertEqual(LOGIC.count('type            = "exponential"'), 2)
+        self.assertEqual(LOGIC.count('minimumInterval = "PT30S"'), 2)
+        self.assertEqual(LOGIC.count('maximumInterval = "PT5M"'), 2)
 
     def test_workbook_transformer_uses_columnid(self):
         self.assertIn('columnid = "value"', WORKBOOK)
