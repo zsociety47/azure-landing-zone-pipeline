@@ -2,6 +2,13 @@
 # Geo-redundant storage (GRS) keeps a copy in the paired region.
 # Versioning and soft delete keep earlier copies for 30 days.
 
+# Accepted risk (decision 62, 25 Dec 2026): no network rules, so the network
+# default is Allow. Callers are a laptop and later the networking stage, and
+# their addresses change. Access still needs Microsoft Entra sign-in and an
+# Azure role: shared keys are off, public blob access is off, TLS 1.2 minimum.
+# Made-up data only. Review when the networking stage starts. Scoped to this
+# one resource, not the whole repo.
+#trivy:ignore:AVD-AZU-0012
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_account" "files" {
   name                            = local.storage_account_name

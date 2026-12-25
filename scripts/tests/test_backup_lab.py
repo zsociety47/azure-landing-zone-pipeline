@@ -27,6 +27,7 @@ class BackupLabTest(unittest.TestCase):
         self.assertIn("shared_access_key_enabled       = false", STORAGE)
         self.assertIn('account_replication_type        = "GRS"', STORAGE)
         self.assertIn("versioning_enabled = true", STORAGE)
+        self.assertIn("#trivy:ignore:AVD-AZU-0012", STORAGE)
 
     def test_alert_scoped_to_storage_not_workspace(self):
         self.assertIn("scopes                  = [azurerm_storage_account.files.id]", ALERTS)
