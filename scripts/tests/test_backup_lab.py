@@ -11,6 +11,7 @@ LOGIC = (ROOT / "infra/labs/backup/logic-daily.tf").read_text()
 LINKS = (ROOT / "infra/environments/management/lab-storage-log-links.auto.tfvars.json").read_text()
 LOGS = (ROOT / "infra/environments/management/lab-storage-logs.tf").read_text()
 MANAGEMENT_LOCALS = (ROOT / "infra/environments/management/locals.tf").read_text()
+MANAGEMENT_VARIABLES = (ROOT / "infra/environments/management/variables.tf").read_text()
 
 
 class BackupLabTest(unittest.TestCase):
@@ -41,8 +42,9 @@ class BackupLabTest(unittest.TestCase):
     def test_failed_query_does_not_send_email(self):
         self.assertIn('Query_uploads = ["Succeeded"]', LOGIC)
 
-    def test_log_link_defaults_off(self):
-        self.assertIn('{"lab_storage_log_links": []}', LINKS)
+    def test_log_link_lists_backup_account(self):
+        self.assertIn('{"lab_storage_log_links": ["backup/stbackupzeon01"]}', LINKS)
+        self.assertIn("default     = []", MANAGEMENT_VARIABLES)
         self.assertIn("blobServices/default", MANAGEMENT_LOCALS)
         self.assertNotIn("azurerm_storage_account", LOGS)
         self.assertNotIn("azurerm_storage_account", MANAGEMENT_LOCALS)
