@@ -22,7 +22,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** the plan for labs only created things, the cost lab was untouched, and each identity holds only its listed access.
 
 ## Step 2. Cost dashboard (BUILT, final proofs left)
-**Status:** applied 24 December. Daily email confirmed by a manual run on 25 December. Left: match against Cost analysis, scheduled emails on 26 and 27 December, teardown later.
+**Status:** applied 24 December. Daily email confirmed by a manual run on 25 December. Email figures match a Cost Management query (25 December); the portal screen is not yet compared by eye. Left: scheduled emails on 26 and 27 December, teardown later.
 
 - [x] Weekly panel chosen: query by day, add the days into weeks
 - [x] Read-only cost query approved and run
@@ -32,23 +32,24 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 
 **Done when:** numbers match Cost analysis in the portal, a known change shows in the panel, two scheduled emails arrive two days in a row, and a later teardown is clean.
 
-## Step 3. Backup, phase one: cloud files (next)
-**Status:** designed, not built.
+## Step 3. Backup, phase one: cloud files (BUILT, final proofs left)
+**Status:** applied 25 December; 15 of 15 checks and both restore tests passed. Left: scheduled email and uploads-stopped alert (26 December), teardown later.
 
-- [ ] Storage account, sign-in by identity only, no stored keys
-- [ ] Old versions kept 365 days; soft delete 30 days; lifecycle tiers; second-region copy
-- [ ] Platform links the storage logs to the shared workspace
-- [ ] Log-based alert when uploads stop (the brief's metric alert is left out, and the write-up says so)
-- [ ] Daily confirmation email with real numbers, plus an alert if it fails
-- [ ] One-page recovery runbook, followed during the restore
+- [x] Storage account, sign-in by identity only, no stored keys
+- [x] Old versions kept 365 days; soft delete 30 days; lifecycle tiers; second-region copy
+- [x] Platform links the storage logs to the shared workspace
+- [ ] Log-based alert when uploads stop: built, not yet seen firing (the brief's metric alert is left out, and the write-up says so)
+- [ ] Daily confirmation email with real numbers, plus an alert if it fails: built, first scheduled email not yet seen
+- [x] One-page recovery runbook, followed during the restore
 
 **Done when:** overwritten and deleted files come back with matching fingerprints within one hour, the alert fires when uploads stop, the email count matches Azure, and teardown leaves nothing.
 
 ## Step 4. Uptime monitor
-**Status:** designed, not built. Still open: where its code lives.
+**Status:** designed, not built. One-page plan written, waiting for review. Code lives in this repo under `infra/labs/uptime/`.
 
 - [ ] Check whether the Microsoft.App provider must be registered before the function is created (a platform change approved)
 - [ ] Python 3.13 function on the Flex Consumption plan, checks every 5 minutes, no stored keys
+- [ ] Later, after step 5: add the inventory app's health address as a second target
 - [ ] Throwaway test page that can be broken on purpose
 - [ ] Azure's built-in website check beside it (lab days only)
 - [ ] Email and text alerts (phone number kept as a secret)

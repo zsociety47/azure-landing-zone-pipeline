@@ -21,7 +21,7 @@ GitHub Actions signs in with OpenID Connect (OIDC), so no Azure password is stor
 | Lab vending | Cost, backup and uptime groups and identities exist | Azure resource list |
 | Cost dashboard | Running; final proofs left | Manual email arrived 25 December |
 | Backup, phase 1 | Applied; restore proofs passed | 15 of 15 checks; overwrite, delete and key refusal tests passed |
-| Uptime monitor | Designed; group vended, no code | No workload resources |
+| Uptime monitor | Designed, [one-page plan](uptime-monitor.md); group vended, no code | No workload resources |
 | Inventory tracker | Designed; not vended | Not in the lab list |
 | Network and backup phase 2 | Designed on paper | No resources built |
 
@@ -32,7 +32,7 @@ Every commit, merge, apply, Azure change and teardown waits for approval.
 1. Done: backup apply and the 15 checks.
 2. Done: access role, log link, upload, overwrite and delete restores, key refusal.
 3. Backup alert and daily email proofs (26 December).
-4. Cost lab: match Cost analysis; 8:00 AM Eastern emails on 26 and 27 December.
+4. Cost lab: email figures match Cost Management (done 25 December); 8:00 AM Eastern emails on 26 and 27 December.
 5. Screenshots, then teardown. Before backup teardown, remove the access role and switch off the log link.
 6. Uptime monitor.
 7. Inventory tracker, after a second platform change.
