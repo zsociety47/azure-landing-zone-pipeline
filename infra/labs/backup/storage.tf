@@ -9,8 +9,7 @@
 # Made-up data only. Review when the networking stage starts. Scoped to this
 # one resource, not the whole repo.
 #trivy:ignore:AVD-AZU-0012
-# tflint-ignore: azurerm_resources_missing_prevent_destroy
-resource "azurerm_storage_account" "files" {
+resource "azurerm_storage_account" "files" { # tflint-ignore: azurerm_resources_missing_prevent_destroy
   name                            = local.storage_account_name
   resource_group_name             = data.azurerm_resource_group.lab.name
   location                        = data.azurerm_resource_group.lab.location
