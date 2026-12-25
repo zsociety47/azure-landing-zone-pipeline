@@ -10,7 +10,7 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 
 ## Uptime monitor
 - [x] One-page plan, test page choice and log location
-- [ ] Cursor: platform change in a draft pull request
+- [x] Cursor: platform change in a draft pull request
 - [ ] Review and merge
 - [ ] Apply the platform part, then run its verify script
 - [ ] Register the Microsoft.App provider
