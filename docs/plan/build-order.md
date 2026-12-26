@@ -76,8 +76,20 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 - [ ] Proof: records cannot reach reporting
 - [ ] Proof: an unapproved website is blocked and logged
 - [ ] Proof: records storage cannot be reached from the internet
-- [ ] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat), private endpoint
+- [ ] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat); the private endpoint moved to the networking lab (26 December)
 - [ ] Restore the overwritten and deleted disk records
 - [ ] Update the design document from Standard to Basic firewall
+
+### Backup phase two, in order (drafted 26 December)
+Comes after the networking items above. Cursor builds; Zeon approves every commit, merge, apply and Azure change.
+
+1. Turn on the backup service with one approved command. Done when it shows as registered.
+2. Platform change, applied by hand: three disk backup roles on the pipeline's allowed list, vault log switch (off), and anything the pipeline needs to build and tear down. Done when the plan shows only those changes.
+3. Lab code, with teardown steps written at the same time: temporary computer (nothing inbound), test disk, vault, group for disk copies, roles, failure email. Done when the first backup job succeeds and soft delete reads as off.
+4. Switch the vault logs on. Done when real log rows appear.
+5. Test from the Mac: overwrite, restore, compare; delete, restore, compare. Done when fingerprints match both times and the times are recorded.
+6. Force one backup failure. Done when the email arrives.
+7. Save screenshots and results in the repo.
+8. Teardown, only on Zeon's word. Done when the teardown check passes (or the vault is waiting out 14 days).
 
 **Done when:** all three network proofs are checked against real logs and the disk restore matches.

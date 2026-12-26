@@ -1,6 +1,6 @@
 # Azure landing zone: the whole plan
 
-Status as of 25 December 2026. Decisions are in [DESIGN.md](../DESIGN.md); lab checklists are in [build-order.md](build-order.md).
+Status as of 26 December 2026. Decisions are in [DESIGN.md](../DESIGN.md); lab checklists are in [build-order.md](build-order.md).
 
 ## Layers
 
@@ -17,35 +17,40 @@ GitHub Actions signs in with OpenID Connect (OIDC), so no Azure password is stor
 
 | Part | State | Evidence |
 | --- | --- | --- |
-| Platform | Built; no delete lock on the state group yet | Management verify 13 of 13; last apply changed nothing |
-| Lab vending | Cost, backup and uptime groups and identities exist | Azure resource list |
-| Cost dashboard | Running; final proofs left | Manual email arrived 25 December |
-| Backup, phase 1 | Applied; restore proofs passed | 15 of 15 checks; overwrite, delete and key refusal tests passed |
-| Uptime monitor | Designed, [one-page plan](uptime-monitor.md); group vended, no code | No workload resources |
-| Inventory tracker | Designed; not vended | Not in the lab list |
-| Network and backup phase 2 | Designed on paper | No resources built |
+| Platform | Built; no delete lock on the state group yet | Inventory platform change applied; checks passed |
+| Lab vending | Cost, backup, uptime and inventory groups and identities exist | 41 lab checks passed |
+| Cost dashboard | Running; 27 December email left | 26 December email arrived; email totals matched a Cost Management query on 25 December (portal screen not compared by eye) |
+| Backup, phase 1 | Running; uploads-stopped alert fired 26 December | Daily email arrived; restore tests passed |
+| Uptime monitor | Proven and torn down | Alerts fired; teardown 7 of 7 after one manual delete |
+| Inventory tracker | Proven; teardown next | Verify 25 of 25; screenshots and results saved |
+| Network and backup phase 2 | Designed on paper: [network](network.md), [backup phase 2](backup-phase-2.md) | No resources built |
+
+## Proof saved in this repository
+
+All in [docs/screenshots](../screenshots):
+
+- Inventory tracker: `inventory-01` to `inventory-09`
+- Backup: `backup-01` to `backup-09`
+- Uptime monitor: `uptime-01` to `uptime-11`
+- Cost dashboard: `cost-02`, `cost-03` (dashboard picture still to be cropped and added)
+- Platform: `step-01` to `step-10d`
 
 ## What is left, in order
 
 Every commit, merge, apply, Azure change and teardown waits for approval.
 
-1. Done: backup apply and the 15 checks.
-2. Done: access role, log link, upload, overwrite and delete restores, key refusal.
-3. Backup alert and daily email proofs (26 December).
-4. Cost lab: email figures match Cost Management (done 25 December); 8:00 AM Eastern emails on 26 and 27 December.
-5. Screenshots, then teardown. Before backup teardown, remove the access role and switch off the log link.
-6. Uptime monitor.
-7. Inventory tracker, after a second platform change.
-8. Network (hub and spoke) and backup phase 2.
-9. Delete lock on the state group, by hand, after two test-lab builds and teardowns.
-10. A README-only repo per lab, then video and LinkedIn post.
+1. Inventory teardown, then check only its four identities remain.
+2. Cost: 27 December 8:00 AM Eastern email, dashboard picture, teardown.
+3. Backup: remove the access role, switch off the log link, teardown.
+4. Network (hub and spoke) and backup phase 2.
+5. Delete lock on the state group, by hand, after two test-lab builds and teardowns.
+6. A README-only repo per lab, then video and LinkedIn post.
 
 ## Open and not yet proven
 
-- The uploads-stopped alert has not run against live data.
 - Backup teardown is untested.
-- Cost totals are not yet matched against Cost analysis.
-- The backup lab's first plan run failed on state access; a second run passed.
-- Inventory database sign-in is not decided.
+- The backup alert's Resolved email arrived 25 December; its screenshot is not saved yet.
+- The Smart Detection cleanup in teardown is not yet proven.
+- The inventory app was not added to the uptime monitor.
 - Scheduled lab teardown stays off until two clean build-and-destroy runs.
 - DESIGN.md still names Azure Firewall Standard; the network plan is Basic.

@@ -13,6 +13,7 @@
 | The lab series on one platform | [diagrams/lab-series.md](diagrams/lab-series.md) |
 | Backup lab phase 1, plain and technical | [diagrams/backup-phase-1.md](diagrams/backup-phase-1.md) |
 | Backup lab, two phases | [diagrams/backup-two-phases.md](diagrams/backup-two-phases.md) |
+| Backup phase two, disk recovery | [diagrams/backup-phase-2.md](diagrams/backup-phase-2.md) |
 | Backup in everyday words | [diagrams/backup-recovery.md](diagrams/backup-recovery.md) |
 | Network, hub and spoke (design) | [diagrams/network-hub-spoke.md](diagrams/network-hub-spoke.md) |
 
