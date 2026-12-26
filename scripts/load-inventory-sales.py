@@ -19,7 +19,7 @@ PRODUCTS = (
 def connect():
     from mssql_python import connect as sql_connect
 
-    server = os.environ.get("SQL_SERVER", "sql-inventory-zeon01.database.windows.net")
+    server = os.environ.get("SQL_SERVER", "sql-inventory-zeon02.database.windows.net")
     database = os.environ.get("SQL_DATABASE", "sqldb-inventory")
     return sql_connect(
         "Server=%s;Database=%s;Authentication=ActiveDirectoryDefault;"
