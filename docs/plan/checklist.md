@@ -23,8 +23,9 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Apply, upload the test page, first green check, verify 22/22
 - [x] Text alert received (page down, while the page was missing)
 - [x] Workflow fix: delete the empty storage key setting before publishing
-- [ ] Page-down "Resolved" message received
+- [x] Page-down "Resolved" message received
 - [ ] Screenshots: page-down text, check results (crop the account email)
+- [ ] Prior page-down alert shows Resolved in the live alert list before any break
 - [ ] Break the page, time the alert, restore it
 - [ ] Stop the function, confirm the checks-stopped alert fires
 - [x] Fix the plan failure: the plan identity cannot read the function app settings (blocks re-runs)
