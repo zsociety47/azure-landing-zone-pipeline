@@ -52,6 +52,12 @@ az monitor app-insights query \
 
 A query that fails to run is a stop. After a healthy check, the page-down query should return 0 rows. The checks-stopped query should return 0 rows once check lines have arrived, and 1 row while no check lines have arrived.
 
+## If publish fails on host key
+
+Cause: the function app can receive an app setting named `AzureWebJobsStorage` with an empty account key. Shared keys are off, so the host cannot fetch keys, and blob sign-in fails. The identity settings named `AzureWebJobsStorage__accountName`, `AzureWebJobsStorage__clientId`, `AzureWebJobsStorage__credential`, and `AzureWebJobsStorage__blobServiceUri` stay.
+
+`scripts/publish-uptime.py` deletes only the exact name `AzureWebJobsStorage`, confirms by name that it is gone, then runs the zip deploy. It never prints setting values. After publish it syncs triggers. If the setting is still present, publish stops.
+
 ## Break the page
 
 Overwrite `index.html` with a body that does not contain `Clinic status: open`. Note the time. Expect the page-down email and text. Restore the original file from `infra/labs/uptime/site/index.html`.

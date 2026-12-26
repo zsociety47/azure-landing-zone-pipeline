@@ -17,9 +17,17 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Approve the labs apply, then run its verify script
 - [x] Cursor: monitor code built, committed and pushed
 - [x] Review fixes: alert queries, alert window, publish step
-- [ ] Set the alert phone secret (lab-plan-uptime, lab-apply-uptime, lab-teardown)
-- [ ] Pull request for the monitor code, reviewed and merged
-- [ ] Apply, verify, break the page, measure detection time, take screenshots
+- [x] Set the alert phone secret (lab-plan-uptime, lab-apply-uptime, lab-teardown)
+- [x] Pull request for the monitor code, reviewed and merged
+- [x] Create the lab's first state file (one-time step for each new lab)
+- [x] Apply, upload the test page, first green check, verify 22/22
+- [x] Text alert received (page down, while the page was missing)
+- [x] Workflow fix: delete the empty storage key setting before publishing
+- [ ] Page-down "Resolved" message received
+- [ ] Screenshots: page-down text, check results (crop the account email)
+- [ ] Break the page, time the alert, restore it
+- [ ] Stop the function, confirm the checks-stopped alert fires
+- [ ] Prove the publish fix on the next lab workflow run
 - [ ] Teardown and confirm the group is empty
 
 ## Close out backup and cost
