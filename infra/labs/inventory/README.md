@@ -2,13 +2,13 @@
 
 A sale lowers stock exactly once, even if it is sent twice. A sale that fails is not lost, and it raises an alert.
 
-This folder is the inventory root. Names use `zeon01`. A later operator replaces that slot only.
+This folder is the inventory root. Names use `zeon01`. A later operator replaces that slot only. The SQL server, SQL database, web plan, and web app use `data_location` (default West US 3). The function, storage, Service Bus, AI, Logic App, Application Insights, and alert stay in the resource group region (East US).
 
 ## Run this as yourself
 
 | Open | Replace |
 | --- | --- |
-| [variables.tf](variables.tf) | `name_suffix` (`zeon01` → your short name and number) |
+| [variables.tf](variables.tf) | `name_suffix` (`zeon01` → your short name and number). `data_location` only if you need a different SQL and web region |
 | [locals.tf](locals.tf) | storage, app, SQL, queue, and OpenAI names that end in `zeon01` |
 | [backend.tf](backend.tf) | state account and container names that include `zeon01` |
 | [../../environments/labs/labs.auto.tfvars.json](../../environments/labs/labs.auto.tfvars.json) | nothing in the inventory entry except a later expiry date |
@@ -19,7 +19,7 @@ The web app uses built-in Microsoft Entra sign-in. There is no client secret.
 
 1. In Microsoft Entra ID, register an application named `app-inventory-zeon01`.
 2. Set the redirect URI to `https://app-inventory-zeon01.azurewebsites.net/.auth/login/aad/callback`.
-3. Turn on **Assignment required**. Assign only the owner.
+3. Turn on **Assignment required**. Assign only the owner. Under Authentication, turn on **ID tokens**. Grant tenant-wide admin consent for `openid`, `profile` and `email`, because apps that require assignment do not allow user consent.
 4. Add a federated credential that trusts `uami-inventory`. Use the **Managed Identity** scenario.
    - Issuer: `https://login.microsoftonline.com/<tenant>/v2.0`. Use the tenant issuer from the app registration. Do not write the tenant id in this repository.
    - Subject: the object id of `uami-inventory`. Look it up in the portal. Do not write it here.
@@ -42,4 +42,4 @@ The pipeline does steps 2 to 4 on the approved apply job only. Step 1 is a one-t
 
 ## Checks
 
-`scripts/verify-inventory.py` is read only. After teardown, `scripts/verify-teardown.py inventory` checks that only the vended identities remain.
+`scripts/verify-inventory.py` is read only. It checks that the SQL server and web app are in West US 3. After teardown, `scripts/verify-teardown.py inventory` checks that only the vended identities remain.

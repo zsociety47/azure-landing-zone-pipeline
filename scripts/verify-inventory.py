@@ -29,6 +29,7 @@ TEARDOWN_IDENTITY = "id-teardown"
 SQL_ADMIN = "id-sqladmin-inventory"
 APP_SETTINGS_ROLE = "Lab App Settings Read (zeon01)"
 CALLBACK_ROLE = "Lab Callback URL (zeon01)"
+DATA_LOCATION = "westus3"
 TAGS = {"owner", "project", "expires-on"}
 VENDED_ROLES = {
     "Contributor",
@@ -57,6 +58,10 @@ def check(number, label, ok, found="nothing or not as declared"):
     global failed
     print(f"{number:02d}  {label}: " + ("PASS" if ok else f"FAIL (found {found})"))
     failed = failed or not ok
+
+
+def location_key(value):
+    return "".join(str(value or "").lower().split())
 
 
 def extra_roles(assignments, plan_principal, teardown_principal=None):
@@ -96,9 +101,12 @@ def main():
           sql.get("administrators", {}).get("azureAdOnlyAuthentication") is True
           or (sql.get("azureAdOnlyAuthentication") is True),
           "Entra-only flag missing")
+    check(6, f"{SQL} is in {DATA_LOCATION}",
+          location_key(sql.get("location")) == DATA_LOCATION,
+          sql.get("location"))
 
     database = az("sql", "db", "show", "-g", GROUP, "-s", SQL, "-n", DATABASE) or {}
-    check(6, f"{DATABASE} is Basic",
+    check(7, f"{DATABASE} is Basic",
           (database.get("sku") or {}).get("name") == "Basic"
           or database.get("currentSku", {}).get("name") == "Basic",
           (database.get("sku") or {}).get("name"))
@@ -108,68 +116,71 @@ def main():
         item for item in rules
         if item.get("startIpAddress") == "0.0.0.0" and item.get("endIpAddress") == "0.0.0.0"
     ]
-    check(7, "SQL firewall allows Azure services", bool(azure_rule), "rule missing")
+    check(8, "SQL firewall allows Azure services", bool(azure_rule), "rule missing")
 
     namespace = az("servicebus", "namespace", "show", "-g", GROUP, "-n", NAMESPACE) or {}
-    check(8, f"{NAMESPACE} is Basic",
+    check(9, f"{NAMESPACE} is Basic",
           (namespace.get("sku") or {}).get("name") == "Basic",
           (namespace.get("sku") or {}).get("name"))
-    check(9, "Service Bus local auth is off",
+    check(10, "Service Bus local auth is off",
           namespace.get("disableLocalAuth") is True,
           namespace.get("disableLocalAuth"))
 
     queue = az("servicebus", "queue", "show", "-g", GROUP,
                "--namespace-name", NAMESPACE, "-n", QUEUE) or {}
-    check(10, f"{QUEUE} dead-letters after 3 tries",
+    check(11, f"{QUEUE} dead-letters after 3 tries",
           queue.get("maxDeliveryCount") == 3, queue.get("maxDeliveryCount"))
 
     function_plan = az("appservice", "plan", "show", "-g", GROUP, "-n", FUNCTION_PLAN) or {}
-    check(11, f"{FUNCTION_PLAN} is Flex Consumption FC1",
+    check(12, f"{FUNCTION_PLAN} is Flex Consumption FC1",
           (function_plan.get("sku") or {}).get("name") == "FC1",
           (function_plan.get("sku") or {}).get("name"))
 
     web_plan = az("appservice", "plan", "show", "-g", GROUP, "-n", WEB_PLAN) or {}
-    check(12, f"{WEB_PLAN} is Linux F1",
+    check(13, f"{WEB_PLAN} is Linux F1",
           (web_plan.get("sku") or {}).get("name") == "F1",
           (web_plan.get("sku") or {}).get("name"))
 
     function = az("functionapp", "show", "-g", GROUP, "-n", FUNCTION) or {}
-    check(13, f"{FUNCTION} exists", function.get("name") == FUNCTION, function.get("name"))
+    check(14, f"{FUNCTION} exists", function.get("name") == FUNCTION, function.get("name"))
 
     web = az("webapp", "show", "-g", GROUP, "-n", WEB) or {}
-    check(14, f"{WEB} exists", web.get("name") == WEB, web.get("name"))
+    check(15, f"{WEB} exists", web.get("name") == WEB, web.get("name"))
+    check(16, f"{WEB} is in {DATA_LOCATION}",
+          location_key(web.get("location")) == DATA_LOCATION,
+          web.get("location"))
     auth = az("webapp", "auth", "show", "-g", GROUP, "-n", WEB) or {}
     excluded = ((auth.get("globalValidation") or {}).get("excludedPaths")
                 or auth.get("excludedPaths") or [])
-    check(15, "web app sign-in is on and /health is excluded",
+    check(17, "web app sign-in is on and /health is excluded",
           (auth.get("platform") or {}).get("enabled") is True
           and "/health" in excluded,
           excluded)
 
     openai = az("cognitiveservices", "account", "show", "-g", GROUP, "-n", OPENAI) or {}
-    check(16, f"{OPENAI} exists", openai.get("name") == OPENAI, openai.get("name"))
+    check(18, f"{OPENAI} exists", openai.get("name") == OPENAI, openai.get("name"))
     props = openai.get("properties") or openai
-    check(17, "OpenAI local auth is off",
+    check(19, "OpenAI local auth is off",
           props.get("disableLocalAuth") is True, props.get("disableLocalAuth"))
 
     deployment = az("cognitiveservices", "account", "deployment", "show",
                     "-g", GROUP, "-n", OPENAI, "--deployment-name", DEPLOYMENT) or {}
     sku = (deployment.get("sku") or {}).get("name")
-    check(18, f"{DEPLOYMENT} is DataZoneStandard", sku == "DataZoneStandard", sku)
+    check(20, f"{DEPLOYMENT} is DataZoneStandard", sku == "DataZoneStandard", sku)
 
     logic = az("logic", "workflow", "show", "-g", GROUP, "-n", LOGIC) or {}
-    check(19, f"{LOGIC} exists", logic.get("name") == LOGIC, logic.get("name"))
+    check(21, f"{LOGIC} exists", logic.get("name") == LOGIC, logic.get("name"))
 
     alert = az("monitor", "metrics", "alert", "show", "-g", GROUP, "-n", ALERT) or {}
-    check(20, f"{ALERT} exists", alert.get("name") == ALERT, alert.get("name"))
+    check(22, f"{ALERT} exists", alert.get("name") == ALERT, alert.get("name"))
 
     insights = az("monitor", "app-insights", "component", "show",
                   "-g", GROUP, "-a", INSIGHTS) or {}
-    check(21, f"{INSIGHTS} exists", insights.get("name") == INSIGHTS, insights.get("name"))
+    check(23, f"{INSIGHTS} exists", insights.get("name") == INSIGHTS, insights.get("name"))
 
     roles = az("role", "assignment", "list", "-g", GROUP)
     if not isinstance(roles, list):
-        check(22, "lab group role list is readable", False, "assignment list unreadable")
+        check(24, "lab group role list is readable", False, "assignment list unreadable")
     else:
         identities = az("identity", "list") or []
         plan_principal = next((item.get("principalId") for item in identities
@@ -177,7 +188,7 @@ def main():
         teardown_principal = next((item.get("principalId") for item in identities
                                    if item.get("name") == TEARDOWN_IDENTITY), None)
         extra = extra_roles(roles, plan_principal, teardown_principal)
-        check(22, "no unexpected extra role names on the inventory group",
+        check(24, "no unexpected extra role names on the inventory group",
               extra == [], extra)
         sql_admin = next((item for item in identities if item.get("name") == SQL_ADMIN), None)
         sql_admin_roles = []
@@ -187,7 +198,7 @@ def main():
                 for item in (az("role", "assignment", "list",
                                 "--assignee", sql_admin.get("principalId")) or [])
             ]
-        check(23, "SQL admin identity holds no Azure role",
+        check(25, "SQL admin identity holds no Azure role",
               sql_admin is not None and sql_admin_roles == [],
               sql_admin_roles or "identity missing")
 

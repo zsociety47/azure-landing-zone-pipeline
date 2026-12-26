@@ -7,7 +7,7 @@
 resource "azurerm_mssql_server" "inventory" { # tflint-ignore: azurerm_resources_missing_prevent_destroy
   name                          = local.sql_server_name
   resource_group_name           = data.azurerm_resource_group.lab.name
-  location                      = data.azurerm_resource_group.lab.location
+  location                      = var.data_location
   version                       = "12.0"
   minimum_tls_version           = "1.2"
   public_network_access_enabled = true

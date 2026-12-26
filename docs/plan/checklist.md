@@ -6,7 +6,7 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Cost: 8:00 AM Eastern email, 26 December
 - [ ] Cost: 8:00 AM Eastern email, 27 December
 - [x] Backup: 8:00 AM email on 26 December shows 12 uploads (5 documents, 4 database exports, 3 application files)
-- [ ] Backup: uploads-stopped alert arrives on 26 December, about 1:30 to 2:30 PM (assumed; upload nothing before then)
+- [x] Backup: uploads-stopped alert fired on 26 December at 1:44 PM Eastern (email received)
 
 ## Uptime monitor
 - [x] One-page plan, test page choice and log location
