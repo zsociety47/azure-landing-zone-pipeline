@@ -241,6 +241,8 @@ def inventory_clean_az(*args):
         return {"name": "lab-inventory"}
     if args[:3] == ("storage", "blob", "show"):
         return {"name": "landing-zone-inventory.tfstate"}
+    if args[:3] == ("storage", "account", "show"):
+        return None
     return {"name": "present"}
 
 
@@ -273,6 +275,7 @@ class VerifyInventoryTeardownTest(unittest.TestCase):
         output = buf.getvalue()
         self.assertEqual(code, 0)
         self.assertIn("02  rg-inventory-zeon01 contains exactly the four vended identities, with no Logic App, alert, or workbook left: PASS", output)
+        self.assertIn("05  stinventoryhostzeon01 is gone: PASS", output)
 
 
 if __name__ == "__main__":

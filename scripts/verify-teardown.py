@@ -24,6 +24,7 @@ BACKUP_SCOPE_SUFFIX = f"/storageaccounts/{BACKUP_ACCOUNT}".lower()
 PAGE_ACCOUNT = f"stuptimepage{SUFFIX}"
 PAGE_SCOPE_SUFFIX = f"/storageaccounts/{PAGE_ACCOUNT}".lower()
 HOST_ACCOUNT = f"stuptimehost{SUFFIX}"
+INVENTORY_HOST = f"stinventoryhost{SUFFIX}"
 
 failed = False
 
@@ -185,6 +186,10 @@ def main(argv):
         check(7, "by-hand Storage Blob Data Contributor is gone",
               leftover_roles == [],
               "assignment list unreadable" if leftover_roles is None else leftover_roles)
+
+    if lab == "inventory":
+        host = az("storage", "account", "show", "-g", group_name, "-n", INVENTORY_HOST)
+        check(5, f"{INVENTORY_HOST} is gone", host is None, "still present")
 
     return 1 if failed else 0
 

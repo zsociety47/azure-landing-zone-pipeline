@@ -34,6 +34,7 @@ class InventoryPlatformTest(unittest.TestCase):
             ROLES + ["Storage Blob Data Owner", "Monitoring Metrics Publisher"],
         )
         self.assertTrue(inventory["app_settings_read"])
+        self.assertTrue(inventory["callback_url_access"])
         self.assertTrue(inventory["platform_links"])
         self.assertTrue(inventory["sql_admin"])
         self.assertNotIn("sql_admin", LABS["labs"]["cost"])

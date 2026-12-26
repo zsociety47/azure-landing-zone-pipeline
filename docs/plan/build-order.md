@@ -60,7 +60,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 ## Step 5. Inventory tracker
 **Status:** designed. Code lives in `infra/labs/inventory`; database sign-in, database network and web app sign-in decided (26 December). Details: `docs/plan/inventory.md`.
 
-- [ ] Second platform change: queue and AI permissions, and switching on those Azure services
+- [x] Second platform change: queue and AI permissions, and switching on those Azure services (26 December)
 - [ ] Small web app: see stock, add a product, record a sale, log a shipment, set a minimum level
 - [ ] Azure SQL (Structured Query Language) Database, Service Bus queue, stock function
 - [ ] A sale counts only once; alert on a failed sale

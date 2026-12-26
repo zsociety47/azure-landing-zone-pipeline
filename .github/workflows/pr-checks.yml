@@ -55,6 +55,11 @@ jobs:
           terraform -chdir=infra/labs/uptime init -backend=false -input=false
           terraform -chdir=infra/labs/uptime validate
 
+      - name: Validate inventory lab
+        run: |
+          terraform -chdir=infra/labs/inventory init -backend=false -input=false
+          terraform -chdir=infra/labs/inventory validate
+
       - name: Python tests
         run: python3 -m unittest discover -s scripts/tests
 

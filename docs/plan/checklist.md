@@ -42,7 +42,8 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [ ] Cost: tear down when decided
 
 ## Later
-- [ ] Inventory tracker (second platform change first), then add it to the uptime monitor
+- [x] Inventory platform change: queue and AI permissions, database admin identity, services switched on, verify scripts pass (26 December)
+- [ ] Inventory tracker: build the lab, then add it to the uptime monitor
 - [ ] Network (hub and spoke) and backup phase 2
 - [ ] Delete lock on the state group
 - [ ] README-only repo per lab
