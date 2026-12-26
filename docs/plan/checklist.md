@@ -3,9 +3,9 @@
 Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
 
 ## 26 and 27 December
-- [ ] Cost: 8:00 AM Eastern email, 26 December
+- [x] Cost: 8:00 AM Eastern email, 26 December
 - [ ] Cost: 8:00 AM Eastern email, 27 December
-- [ ] Backup: 8:00 AM email on 26 December shows 12 uploads (5 documents, 4 database exports, 3 application files)
+- [x] Backup: 8:00 AM email on 26 December shows 12 uploads (5 documents, 4 database exports, 3 application files)
 - [ ] Backup: uploads-stopped alert arrives on 26 December, about 1:30 to 2:30 PM (assumed; upload nothing before then)
 
 ## Uptime monitor
@@ -24,17 +24,17 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Text alert received (page down, while the page was missing)
 - [x] Workflow fix: delete the empty storage key setting before publishing
 - [x] Page-down "Resolved" message received
-- [ ] Screenshots: page-down text, check results (crop the account email)
-- [ ] Prior page-down alert shows Resolved in the live alert list before any break
-- [ ] Break the page, time the alert, restore it
-- [ ] Stop the function, confirm the checks-stopped alert fires
+- [x] Screenshots: page-down text, check results (crop the account email)
+- [x] Prior page-down alert shows Resolved in the live alert list before any break
+- [x] Break the page, time the alert, restore it
+- [x] Stop the function, confirm the checks-stopped alert fires
 - [x] Fix the plan failure: the plan identity cannot read the function app settings (blocks re-runs)
 - [x] Draft pull request for the plan role, password sign-in off, and the second plan after apply
 - [x] Merge, then platform apply, then labs apply (do not approve labs before the platform apply)
 - [x] Prove the publish fix on the next lab workflow run
 - [x] Publish script: also remove the second storage setting (empty key)
-- [ ] Plan-only teardown check
-- [ ] Teardown and confirm the group is empty
+- [x] Plan-only teardown check
+- [x] Teardown and confirm the group is empty (only the three platform identities remain, verify 7 of 7)
 
 ## Close out backup and cost
 - [ ] Screenshots while the labs are up
