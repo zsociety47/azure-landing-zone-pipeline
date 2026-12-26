@@ -245,6 +245,48 @@ class TeardownStateTest(unittest.TestCase):
         )
         self.assertNotIn(daily_id, out)
 
+    def test_static_website_is_dropped(self):
+        path = write_state({
+            "values": {
+                "root_module": {
+                    "resources": [
+                        resource(
+                            "azurerm_storage_account.page",
+                            "azurerm_storage_account",
+                            {"id": "/subscriptions/example/storageAccounts/page"},
+                        ),
+                        resource(
+                            "azurerm_storage_account_static_website.page",
+                            "azurerm_storage_account_static_website",
+                            {"id": "/subscriptions/example/storageAccounts/page"},
+                        ),
+                    ]
+                }
+            }
+        })
+        code, out = run_main(path)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines(), ["azurerm_storage_account_static_website.page"])
+        self.assertNotIn("example", out)
+
+    def test_state_without_static_website_prints_none(self):
+        path = write_state({
+            "values": {
+                "root_module": {
+                    "resources": [
+                        resource(
+                            "azurerm_storage_account.page",
+                            "azurerm_storage_account",
+                            {"id": "/subscriptions/example/storageAccounts/page"},
+                        ),
+                    ]
+                }
+            }
+        })
+        code, out = run_main(path)
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+
 
 if __name__ == "__main__":
     unittest.main()

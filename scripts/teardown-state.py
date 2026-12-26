@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Print Logic App trigger and action addresses that teardown should drop from state.
+"""Print addresses that teardown should drop from state before destroy.
 
-Reads terraform show -json (state). Prints an address only when the resource
-type starts with azurerm_logic_app_trigger_ or azurerm_logic_app_action_, and
-its logic_app_id matches (ignore case) the id of an azurerm_logic_app_workflow
-in the same state. Walks child modules. Prints addresses only, never ids or
-values. Empty state prints nothing.
+Reads terraform show -json (state). Prints a Logic App trigger or action
+address only when the resource type starts with azurerm_logic_app_trigger_
+or azurerm_logic_app_action_, and its logic_app_id matches (ignore case) the
+id of an azurerm_logic_app_workflow in the same state. Also prints every
+azurerm_storage_account_static_website address. Deleting the storage account
+removes the website, and the teardown role cannot turn the website off.
+Walks child modules. Prints addresses only, never ids or values. Empty state
+prints nothing.
 """
 import json
 import pathlib
@@ -14,6 +17,7 @@ import sys
 TRIGGER_PREFIX = "azurerm_logic_app_trigger_"
 ACTION_PREFIX = "azurerm_logic_app_action_"
 WORKFLOW_TYPE = "azurerm_logic_app_workflow"
+STATIC_WEBSITE_TYPE = "azurerm_storage_account_static_website"
 
 
 def load_state(path):
@@ -78,6 +82,14 @@ def addresses(state):
         parent = logic_app_id(resource)
         address = resource.get("address")
         if parent and parent.lower() in workflow_ids and isinstance(address, str) and address:
+            found.append(address)
+    for resource in resources:
+        if resource.get("mode") == "data":
+            continue
+        if resource.get("type") != STATIC_WEBSITE_TYPE:
+            continue
+        address = resource.get("address")
+        if isinstance(address, str) and address:
             found.append(address)
     return sorted(found)
 

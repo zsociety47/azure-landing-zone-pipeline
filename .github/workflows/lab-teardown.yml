@@ -127,7 +127,7 @@ jobs:
           rm -f init.txt init.err
           echo "Initialized."
 
-      - name: Drop Logic App children from state
+      - name: Drop Logic App children and static website from state
         if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
         working-directory: infra/labs/${{ matrix.lab }}
         run: |
@@ -142,7 +142,7 @@ jobs:
           fi
           rm -f "$show_err"
           if ! python3 "$GITHUB_WORKSPACE/scripts/teardown-state.py" "$state_json" >"$RUNNER_TEMP/teardown-addresses.txt"; then
-            echo "Could not list Logic App children in state."
+            echo "Could not list Logic App children or the static website in state."
             exit 1
           fi
           while IFS= read -r address || [ -n "$address" ]; do
@@ -189,6 +189,21 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Delete leftover Smart Detection action group
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
+        env:
+          LAB: ${{ matrix.lab }}
+        run: |
+          set -euo pipefail
+          group_name="rg-${LAB}-zeon01"
+          action_group_name="Application Insights Smart Detection"
+          if az monitor action-group show --resource-group "$group_name" --name "$action_group_name" --output none 2>/dev/null; then
+            az monitor action-group delete --resource-group "$group_name" --name "$action_group_name"
+            echo "Deleted leftover action group in ${group_name}."
+          else
+            echo "No leftover Smart Detection action group in ${group_name}."
+          fi
+
       - name: Verify teardown
         if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy'
         env:
@@ -209,6 +224,7 @@ jobs:
       - name: Open issues
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SKIPPED: ${{ needs.targets.outputs.skipped }}
           TEARDOWN: ${{ needs.teardown.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -222,7 +238,7 @@ jobs:
           run_url = os.environ["RUN_URL"]
           def open_issue(title, body):
               subprocess.run(
-                  ["gh", "issue", "create", "--title", title, "--body", body],
+                  ["gh", "issue", "create", "--repo", os.environ["REPO"], "--title", title, "--body", body],
                   check=True,
               )
           for lab in skipped:
