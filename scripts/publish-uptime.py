@@ -5,9 +5,11 @@ Needs: az signed in as the apply identity, function app already created.
 Python Flex Consumption needs a remote build. After publish, the app
 must list uptime_check.
 
-The AzureRM provider can add AzureWebJobsStorage with an empty account
-key. That exact setting is deleted before publish. Identity settings
-named AzureWebJobsStorage__* stay.
+The Azure Resource Manager (ARM) provider can add AzureWebJobsStorage
+and DEPLOYMENT_STORAGE_CONNECTION_STRING with an empty account key.
+Those exact settings are deleted before publish. Identity settings
+named AzureWebJobsStorage__* stay. After publish and trigger sync, the
+same two names are listed again.
 """
 import json
 import pathlib
@@ -22,7 +24,10 @@ SOURCE = ROOT / "infra/labs/uptime/src"
 GROUP = "rg-uptime-zeon01"
 APP = "func-uptime-zeon01"
 FUNCTION_NAME = "uptime_check"
-STORAGE_KEY_SETTING = "AzureWebJobsStorage"
+STORAGE_KEY_SETTINGS = (
+    "AzureWebJobsStorage",
+    "DEPLOYMENT_STORAGE_CONNECTION_STRING",
+)
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 GUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
@@ -72,22 +77,35 @@ def setting_names():
     return [str(name) for name in names]
 
 
-def remove_empty_storage_key_setting():
+def remaining_storage_key_settings(names):
+    return [name for name in STORAGE_KEY_SETTINGS if name in names]
+
+
+def stop_if_storage_key_settings_remain(when):
+    leftover = remaining_storage_key_settings(setting_names())
+    if leftover:
+        sys.exit(f"{' and '.join(leftover)} still present on the function app {when}")
+    for name in STORAGE_KEY_SETTINGS:
+        print(f"{name} absent")
+
+
+def remove_empty_storage_key_settings():
     deleted = run_az(
         [
             "functionapp", "config", "appsettings", "delete",
             "--resource-group", GROUP,
             "--name", APP,
-            "--setting-names", STORAGE_KEY_SETTING,
+            "--setting-names", *STORAGE_KEY_SETTINGS,
             "-o", "none",
         ]
     )
-    names = setting_names()
-    if STORAGE_KEY_SETTING in names:
+    leftover = remaining_storage_key_settings(setting_names())
+    if leftover:
         if deleted.returncode != 0:
             fail_with_az("uptime function storage key setting delete failed", deleted)
-        sys.exit("AzureWebJobsStorage is still present on the function app")
-    print("AzureWebJobsStorage absent")
+        sys.exit(f"{' and '.join(leftover)} still present on the function app")
+    for name in STORAGE_KEY_SETTINGS:
+        print(f"{name} absent")
 
 
 def sync_triggers():
@@ -122,7 +140,7 @@ def sync_triggers():
 def main():
     if not SOURCE.is_dir():
         sys.exit("uptime function source is missing")
-    remove_empty_storage_key_setting()
+    remove_empty_storage_key_settings()
     with tempfile.TemporaryDirectory() as folder:
         package = pathlib.Path(folder) / "uptime.zip"
         with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -161,6 +179,7 @@ def main():
     print("uptime function published")
     print("uptime_check listed")
     sync_triggers()
+    stop_if_storage_key_settings_remain("after publish")
     return 0
 
 

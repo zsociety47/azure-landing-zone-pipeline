@@ -27,10 +27,11 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [ ] Screenshots: page-down text, check results (crop the account email)
 - [ ] Break the page, time the alert, restore it
 - [ ] Stop the function, confirm the checks-stopped alert fires
-- [ ] Fix the plan failure: the plan identity cannot read the function app settings (blocks re-runs)
-- [ ] Draft pull request for the plan role, password sign-in off, and the second plan after apply
-- [ ] Merge, then platform apply, then labs apply (do not approve labs before the platform apply)
-- [ ] Prove the publish fix on the next lab workflow run
+- [x] Fix the plan failure: the plan identity cannot read the function app settings (blocks re-runs)
+- [x] Draft pull request for the plan role, password sign-in off, and the second plan after apply
+- [x] Merge, then platform apply, then labs apply (do not approve labs before the platform apply)
+- [x] Prove the publish fix on the next lab workflow run
+- [x] Publish script: also remove the second storage setting (empty key)
 - [ ] Plan-only teardown check
 - [ ] Teardown and confirm the group is empty
 

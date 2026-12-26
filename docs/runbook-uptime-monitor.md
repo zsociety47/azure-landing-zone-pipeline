@@ -62,9 +62,9 @@ After a successful apply, the `lab` workflow runs a second plan as the plan iden
 
 ## If publish fails on host key
 
-Cause: the function app can receive an app setting named `AzureWebJobsStorage` with an empty account key. Shared keys are off, so the host cannot fetch keys, and blob sign-in fails. The identity settings named `AzureWebJobsStorage__accountName`, `AzureWebJobsStorage__clientId`, `AzureWebJobsStorage__credential`, and `AzureWebJobsStorage__blobServiceUri` stay.
+Cause: the function app can receive app settings named `AzureWebJobsStorage` and `DEPLOYMENT_STORAGE_CONNECTION_STRING` with an empty account key. Shared keys are off, so the host cannot fetch keys, and blob sign-in fails. The identity settings named `AzureWebJobsStorage__accountName`, `AzureWebJobsStorage__clientId`, `AzureWebJobsStorage__credential`, and `AzureWebJobsStorage__blobServiceUri` stay.
 
-`scripts/publish-uptime.py` deletes only the exact name `AzureWebJobsStorage`, confirms by name that it is gone, then runs the zip deploy. It never prints setting values. After publish it syncs triggers. If the setting is still present, publish stops.
+`scripts/publish-uptime.py` deletes only the exact names `AzureWebJobsStorage` and `DEPLOYMENT_STORAGE_CONNECTION_STRING`, confirms by name that both are gone, then runs the zip deploy. It never prints setting values. After publish it syncs triggers, lists the names again, and stops if either name came back. If either setting is still present before publish, publish stops.
 
 ## Break the page
 
