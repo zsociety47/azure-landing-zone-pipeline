@@ -93,6 +93,21 @@ class LabWorkflowTest(unittest.TestCase):
         self.assertLess(apply_at, publish_at)
         self.assertIn("if: inputs.lab == 'uptime'", LAB)
 
+    def test_inventory_setup_runs_after_apply_and_always_removes_firewall(self):
+        apply_at = LAB.index("name: Plan again, then apply if the list matches")
+        setup_at = LAB.index("name: Create inventory schema and database user")
+        remove_at = LAB.index("name: Remove temporary inventory SQL firewall rule")
+        self.assertLess(apply_at, setup_at)
+        self.assertLess(setup_at, remove_at)
+        self.assertIn("if: always() && inputs.lab == 'inventory'", LAB)
+        self.assertIn("secrets.WEB_APP_CLIENT_ID", LAB)
+        self.assertIn("secrets.AZURE_SQL_ADMIN_CLIENT_ID", LAB)
+        start = LAB.index("name: Azure login for inventory SQL admin")
+        end = LAB.index("name: Create inventory schema and database user")
+        block = LAB[start:end]
+        self.assertIn("allow-no-subscriptions: true", block)
+        self.assertNotIn("subscription-id:", block)
+
     def test_replan_uses_plan_identity_after_apply(self):
         self.assertIn("name: replan", LAB)
         self.assertIn("needs: apply", LAB)

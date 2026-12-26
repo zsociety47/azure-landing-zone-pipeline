@@ -84,6 +84,7 @@ jobs:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}
+      TF_VAR_web_app_client_id: ${{ secrets.WEB_APP_CLIENT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,6 +143,7 @@ jobs:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}
+      TF_VAR_web_app_client_id: ${{ secrets.WEB_APP_CLIENT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -206,6 +208,58 @@ jobs:
           set -euo pipefail
           python3 scripts/publish-uptime.py
 
+      - name: Azure login for inventory setup
+        if: inputs.lab == 'inventory'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Add temporary inventory SQL firewall rule
+        if: inputs.lab == 'inventory'
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet mssql-python==1.20.0
+          python3 scripts/setup-inventory-db.py firewall-add
+          client_id="$(az identity show -g rg-inventory-zeon01 -n uami-inventory --query clientId -o tsv)"
+          echo "::add-mask::${client_id}"
+          echo "INVENTORY_RUNTIME_CLIENT_ID=${client_id}" >> "$GITHUB_ENV"
+
+      - name: Azure login for inventory SQL admin
+        if: inputs.lab == 'inventory'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_SQL_ADMIN_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Create inventory schema and database user
+        if: inputs.lab == 'inventory'
+        run: |
+          set -euo pipefail
+          python3 scripts/setup-inventory-db.py sql
+
+      - name: Azure login to remove inventory firewall rule
+        if: always() && inputs.lab == 'inventory'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Remove temporary inventory SQL firewall rule
+        if: always() && inputs.lab == 'inventory'
+        run: |
+          set -euo pipefail
+          python3 scripts/setup-inventory-db.py firewall-remove
+
+      - name: Publish inventory code
+        if: inputs.lab == 'inventory'
+        run: |
+          set -euo pipefail
+          python3 scripts/publish-inventory.py
+
   replan:
     name: replan
     needs: apply
@@ -216,6 +270,7 @@ jobs:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}
+      TF_VAR_web_app_client_id: ${{ secrets.WEB_APP_CLIENT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

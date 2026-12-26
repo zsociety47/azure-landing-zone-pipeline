@@ -82,6 +82,7 @@ jobs:
       MODE: ${{ github.event.inputs.mode || 'destroy' }}
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}
+      TF_VAR_web_app_client_id: ${{ secrets.WEB_APP_CLIENT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
