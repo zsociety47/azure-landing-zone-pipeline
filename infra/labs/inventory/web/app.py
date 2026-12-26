@@ -23,9 +23,9 @@ PAGE = """
 <h1>Inventory</h1>
 <p><a href="/health">health</a></p>
 <table border="1" cellpadding="4">
-<tr><th>Product</th><th>Stock</th><th>Minimum</th></tr>
+<tr><th>ID</th><th>Product</th><th>Stock</th><th>Minimum</th></tr>
 {% for item in products %}
-<tr><td>{{ item.name }}</td><td>{{ item.stock }}</td><td>{{ item.minimum }}</td></tr>
+<tr><td>{{ item.product_id }}</td><td>{{ item.name }}</td><td>{{ item.stock }}</td><td>{{ item.minimum }}</td></tr>
 {% endfor %}
 </table>
 <h2>Add a product</h2>
