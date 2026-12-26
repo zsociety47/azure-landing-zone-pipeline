@@ -19,6 +19,7 @@ ACTION = f"ag-uptime-{SUFFIX}"
 PAGE_DOWN = "alert-uptime-page-down"
 CHECKS_STOPPED = "alert-uptime-checks-stopped"
 WEB_TEST = "webtest-uptime-page"
+PLAN_IDENTITY = "id-plan-uptime"
 TAGS = {"owner", "project", "expires-on"}
 VENDED_ROLES = {
     "Contributor",
@@ -44,6 +45,24 @@ def check(number, label, ok, found="nothing or not as declared"):
     global failed
     print(f"{number:02d}  {label}: " + ("PASS" if ok else f"FAIL (found {found})"))
     failed = failed or not ok
+
+
+def local_auth_off(resource):
+    """True only when the Application Insights resource says local sign-in is off."""
+    return ((resource or {}).get("properties") or {}).get("DisableLocalAuth") is True
+
+
+def extra_roles(assignments, plan_principal):
+    """Role names on the group that nothing declares. Reader is for the plan identity only."""
+    extra = set()
+    for item in assignments:
+        role = item.get("roleDefinitionName")
+        if role in VENDED_ROLES:
+            continue
+        if role == "Reader" and plan_principal and item.get("principalId") == plan_principal:
+            continue
+        extra.add(role)
+    return sorted(extra)
 
 
 def setting_names(app):
@@ -119,12 +138,11 @@ def main():
     check(16, "Application Insights is linked to log-platform",
           workspace.lower().endswith("/workspaces/log-platform-" + SUFFIX),
           "workspace link missing")
-    local_auth = insights.get("properties", {}).get("DisableLocalAuth")
-    if local_auth is None:
-        local_auth = insights.get("disableLocalAuth")
+    component = az("resource", "show", "-g", GROUP, "-n", INSIGHTS,
+                   "--resource-type", "microsoft.insights/components")
     check(17, "Application Insights local authentication is off",
-          local_auth is True or insights.get("localAuthenticationEnabled") is False,
-          local_auth)
+          local_auth_off(component),
+          ((component or {}).get("properties") or {}).get("DisableLocalAuth"))
 
     action = az("monitor", "action-group", "show", "-g", GROUP, "-n", ACTION) or {}
     receivers = action.get("smsReceivers") or action.get("sms_receivers") or []
@@ -153,11 +171,10 @@ def main():
     if not isinstance(roles, list):
         check(22, "lab group role list is readable", False, "assignment list unreadable")
     else:
-        extra = sorted({
-            item.get("roleDefinitionName")
-            for item in roles
-            if item.get("roleDefinitionName") not in VENDED_ROLES
-        })
+        identities = az("identity", "list") or []
+        plan_principal = next((item.get("principalId") for item in identities
+                               if item.get("name") == PLAN_IDENTITY), None)
+        extra = extra_roles(roles, plan_principal)
         check(22, "no unexpected extra role names on the uptime group",
               extra == [], extra)
 
