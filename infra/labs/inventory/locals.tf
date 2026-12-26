@@ -16,7 +16,7 @@ locals {
   web_app_name              = "app-inventory-${var.name_suffix}"
   web_plan_name             = "asp-inventory-web-${var.name_suffix}"
   insights_name             = "appi-inventory-${var.name_suffix}"
-  sql_server_name           = "sql-inventory-${var.name_suffix}"
+  sql_server_name           = "sql-inventory-zeon02"
   sql_database_name         = "sqldb-inventory"
   servicebus_namespace_name = "sbns-inventory-${var.name_suffix}"
   sales_queue_name          = "sbq-sales"

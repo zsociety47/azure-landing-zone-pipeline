@@ -1,6 +1,6 @@
 # Inventory tracker plan
 
-Status: approved 26 December. Code is merged (pull request 64). The first apply created 12 of 18 resources, then stopped: East US refused the SQL server, and the free web app quota there was zero. SQL and the web app move to West US 3. The lab is not fully built yet.
+Status: approved 26 December. Code is merged (pull request 64). The first apply created 12 of 18 resources, then stopped: East US refused the SQL server, and the free web app quota there was zero. SQL and the web app move to West US 3. The SQL server is renamed to `sql-inventory-zeon02` because the failed East US create still holds `sql-inventory-zeon01`. The lab is not fully built yet.
 
 ## Claim
 

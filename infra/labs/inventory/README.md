@@ -2,14 +2,14 @@
 
 A sale lowers stock exactly once, even if it is sent twice. A sale that fails is not lost, and it raises an alert.
 
-This folder is the inventory root. Names use `zeon01`. A later operator replaces that slot only. The SQL server, SQL database, web plan, and web app use `data_location` (default West US 3). The function, storage, Service Bus, AI, Logic App, Application Insights, and alert stay in the resource group region (East US).
+This folder is the inventory root. Names use `zeon01`. A later operator replaces that slot only. The SQL server is `sql-inventory-zeon02`, because the failed East US create still holds `sql-inventory-zeon01`. The SQL server, SQL database, web plan, and web app use `data_location` (default West US 3). The function, storage, Service Bus, AI, Logic App, Application Insights, and alert stay in the resource group region (East US).
 
 ## Run this as yourself
 
 | Open | Replace |
 | --- | --- |
 | [variables.tf](variables.tf) | `name_suffix` (`zeon01` → your short name and number). `data_location` only if you need a different SQL and web region |
-| [locals.tf](locals.tf) | storage, app, SQL, queue, and OpenAI names that end in `zeon01` |
+| [locals.tf](locals.tf) | storage, app, queue, and OpenAI names that end in `zeon01`. SQL server is `sql-inventory-zeon02` |
 | [backend.tf](backend.tf) | state account and container names that include `zeon01` |
 | [../../environments/labs/labs.auto.tfvars.json](../../environments/labs/labs.auto.tfvars.json) | nothing in the inventory entry except a later expiry date |
 

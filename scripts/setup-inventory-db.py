@@ -20,7 +20,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "scripts/inventory-schema.sql"
 GROUP = "rg-inventory-zeon01"
-SERVER = "sql-inventory-zeon01"
+SERVER = "sql-inventory-zeon02"
 DATABASE = "sqldb-inventory"
 RUNTIME_USER = "uami-inventory"
 RULE_NAME = "pipeline-temp"
