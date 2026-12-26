@@ -1,0 +1,9 @@
+Uptime lab teardown verification, 26 December 2026, lab-teardown run 51968971986 (third run; see HANDOFF for the two failures before it).
+
+01  rg-uptime-zeon01 still exists with owner, project, and expires-on tags: PASS
+02  rg-uptime-zeon01 contains exactly the three vended identities, with no Logic App, alert, or workbook left: PASS
+03  container lab-uptime still exists on stlabstatezeon01: PASS
+04  state blob landing-zone-uptime.tfstate still exists in lab-uptime: PASS
+05  stuptimehostzeon01 is gone: PASS
+06  stuptimepagezeon01 is gone: PASS
+07  by-hand Storage Blob Data Contributor is gone: PASS
