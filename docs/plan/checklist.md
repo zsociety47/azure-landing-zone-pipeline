@@ -1,6 +1,6 @@
 # Checklist: what is left
 
-Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
+Updated 26 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
 
 ## 26 and 27 December
 - [x] Cost: 8:00 AM Eastern email, 26 December
@@ -43,7 +43,9 @@ Updated 25 December 2026. Each commit, merge, apply, Azure change and teardown w
 
 ## Later
 - [x] Inventory platform change: queue and AI permissions, database admin identity, services switched on, verify scripts pass (26 December)
-- [ ] Inventory tracker: build the lab, then add it to the uptime monitor
+- [x] Inventory: applied and verify script passed
+- [ ] Inventory: proofs, screenshots, and teardown
+- [ ] Inventory tracker: add it to the uptime monitor
 - [ ] Network (hub and spoke) and backup phase 2
 - [ ] Delete lock on the state group
 - [ ] README-only repo per lab

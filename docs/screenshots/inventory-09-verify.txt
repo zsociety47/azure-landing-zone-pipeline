@@ -1,0 +1,26 @@
+01  stinventoryhostzeon01 exists in rg-inventory-zeon01: PASS
+02  host shared keys are off: PASS
+03  host tags include owner, project, expires-on: PASS
+04  sql-inventory-zeon02 exists: PASS
+05  SQL password sign-in is off: PASS
+06  sql-inventory-zeon02 is in westus3: PASS
+07  sqldb-inventory is Basic: PASS
+08  SQL firewall allows Azure services: PASS
+09  sbns-inventory-zeon01 is Basic: PASS
+10  Service Bus local auth is off: PASS
+11  sbq-sales dead-letters after 3 tries: PASS
+12  asp-inventory-zeon01 is Flex Consumption FC1: PASS
+13  asp-inventory-web-zeon01 is Linux F1: PASS
+14  func-inventory-zeon01 exists: PASS
+15  app-inventory-zeon01 exists: PASS
+16  app-inventory-zeon01 is in westus3: PASS
+17  web app sign-in is on and /health is excluded: PASS
+18  oai-inventory-zeon01 exists: PASS
+19  OpenAI local auth is off: PASS
+20  gpt-54-mini is DataZoneStandard: PASS
+21  logic-inventory exists: PASS
+22  alert-inventory-deadletter exists: PASS
+23  appi-inventory-zeon01 exists: PASS
+24  no unexpected extra role names on the inventory group: PASS
+25  SQL admin identity holds no Azure role: PASS
+exit 0
