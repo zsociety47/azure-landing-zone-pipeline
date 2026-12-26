@@ -33,3 +33,14 @@ output "uami_principal_id" {
   description = "Principal id of uami-<name>."
   value       = azurerm_user_assigned_identity.uami.principal_id
 }
+
+output "sql_admin_client_id" {
+  description = "Client id of id-sqladmin-<name>. Null when sql_admin is false. Do not print it."
+  value       = var.sql_admin ? azurerm_user_assigned_identity.sql_admin[0].client_id : null
+  sensitive   = true
+}
+
+output "sql_admin_principal_id" {
+  description = "Principal id of id-sqladmin-<name>. Null when sql_admin is false."
+  value       = var.sql_admin ? azurerm_user_assigned_identity.sql_admin[0].principal_id : null
+}

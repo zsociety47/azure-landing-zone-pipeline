@@ -26,5 +26,8 @@ locals {
     "Log Analytics Data Reader",
     "Monitoring Reader",
     "Monitoring Metrics Publisher",
+    "Azure Service Bus Data Sender",
+    "Azure Service Bus Data Receiver",
+    "Cognitive Services OpenAI User",
   ])
 }

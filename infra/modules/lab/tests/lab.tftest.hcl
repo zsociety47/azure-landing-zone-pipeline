@@ -30,6 +30,14 @@ mock_provider "azurerm" {
     }
     override_during = plan
   }
+
+  override_resource {
+    target = azurerm_user_assigned_identity.sql_admin[0]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-sqladmin-costdash"
+    }
+    override_during = plan
+  }
 }
 
 variables {
@@ -149,6 +157,14 @@ run "plans_one_lab" {
     condition     = length(azurerm_role_assignment.uami_group) == 0
     error_message = "Group roles must stay off unless group_roles lists a role."
   }
+
+  assert {
+    condition = (
+      length(azurerm_user_assigned_identity.sql_admin) == 0 &&
+      length(azurerm_federated_identity_credential.sql_admin) == 0
+    )
+    error_message = "The SQL admin identity must stay off unless sql_admin is true."
+  }
 }
 
 run "assigns_workspace_role_when_listed" {
@@ -182,6 +198,55 @@ run "assigns_group_role_when_listed" {
       azurerm_role_assignment.uami_group["Storage Blob Data Owner"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01"
     )
     error_message = "uami must get the listed group role on the lab group only."
+  }
+}
+
+run "assigns_inventory_group_roles_when_listed" {
+  command = plan
+
+  variables {
+    group_roles = [
+      "Azure Service Bus Data Sender",
+      "Azure Service Bus Data Receiver",
+      "Cognitive Services OpenAI User",
+      "Storage Blob Data Owner",
+      "Monitoring Metrics Publisher",
+    ]
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.uami_group) == 5 &&
+      azurerm_role_assignment.uami_group["Azure Service Bus Data Sender"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01" &&
+      azurerm_role_assignment.uami_group["Azure Service Bus Data Receiver"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01" &&
+      azurerm_role_assignment.uami_group["Cognitive Services OpenAI User"].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-costdash-zeon01"
+    )
+    error_message = "uami must get the five inventory group roles on the lab group only."
+  }
+}
+
+run "creates_sql_admin_when_flag_true" {
+  command = plan
+
+  variables {
+    sql_admin = true
+  }
+
+  assert {
+    condition = (
+      length(azurerm_user_assigned_identity.sql_admin) == 1 &&
+      azurerm_user_assigned_identity.sql_admin[0].name == "id-sqladmin-costdash"
+    )
+    error_message = "sql_admin must create id-sqladmin-<name>."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_federated_identity_credential.sql_admin) == 1 &&
+      azurerm_federated_identity_credential.sql_admin[0].subject == "repo:example@1/example@2:environment:lab-apply-costdash" &&
+      azurerm_federated_identity_credential.sql_admin[0].user_assigned_identity_id == azurerm_user_assigned_identity.sql_admin[0].id
+    )
+    error_message = "The SQL admin identity must trust lab-apply-<name> only."
   }
 }
 

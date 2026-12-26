@@ -28,7 +28,8 @@ GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Storage Blob Data Contributor", "Storage Blob Data Owner",
              "Cost Management Reader", "Log Analytics Reader",
              "Log Analytics Data Reader", "Monitoring Reader",
-             "Monitoring Metrics Publisher"]
+             "Monitoring Metrics Publisher", "Azure Service Bus Data Sender",
+             "Azure Service Bus Data Receiver", "Cognitive Services OpenAI User"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 APP_SETTINGS_ROLE = f"Lab App Settings Read ({SUFFIX})"

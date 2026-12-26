@@ -116,4 +116,12 @@ terraform -chdir="$labs_dir" output -json labs \
   | jq -r --arg lab "$lab" '.[$lab].workload_client_id' \
   | gh secret set AZURE_CLIENT_ID --env "$apply_env" --repo "$repo" >/dev/null
 
-echo "Created ${plan_env} and ${apply_env}, and set AZURE_CLIENT_ID on each."
+if terraform -chdir="$labs_dir" output -json labs \
+  | jq -e --arg lab "$lab" '(.[$lab].sql_admin_client_id | type == "string") and (.[$lab].sql_admin_client_id | length > 0)' >/dev/null; then
+  terraform -chdir="$labs_dir" output -json labs \
+    | jq -r --arg lab "$lab" '.[$lab].sql_admin_client_id' \
+    | gh secret set AZURE_SQL_ADMIN_CLIENT_ID --env "$apply_env" --repo "$repo" >/dev/null
+  echo "Created ${plan_env} and ${apply_env}, and set AZURE_CLIENT_ID on each. Set AZURE_SQL_ADMIN_CLIENT_ID on ${apply_env}."
+else
+  echo "Created ${plan_env} and ${apply_env}, and set AZURE_CLIENT_ID on each."
+fi

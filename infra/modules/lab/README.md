@@ -2,7 +2,7 @@
 
 One call of this module vends one lab. It is not used by a root yet.
 
-It creates a tagged resource group, three user-assigned identities, two GitHub OpenID Connect (OIDC) federated credentials, one private state container, and the role assignments those identities need. It does not create policy, a network, a budget, or a Key Vault.
+It creates a tagged resource group, three user-assigned identities, two GitHub OpenID Connect (OIDC) federated credentials, one private state container, and the role assignments those identities need. When `sql_admin` is true, it also creates `id-sqladmin-<name>` with one federated credential for `lab-apply-<name>` and no Azure roles. It does not create policy, a network, a budget, or a Key Vault.
 
 ## Names
 
@@ -12,6 +12,7 @@ It creates a tagged resource group, three user-assigned identities, two GitHub O
 | Plan identity | `id-plan-<name>` |
 | Apply identity | `id-workload-<name>` |
 | Runtime identity | `uami-<name>` |
+| Database admin identity | `id-sqladmin-<name>`, only when `sql_admin` is true |
 | State container | `lab-<name>` |
 
 The resource group tags are `owner`, `project`, and `expires-on`. `expires_on` is a date typed in the pull request. The module does not call `timestamp()`.
@@ -21,6 +22,7 @@ The resource group tags are `owner`, `project`, and `expires-on`. `expires_on` i
 `id-plan-<name>` trusts `<github_repository_subject_prefix>:environment:lab-plan-<name>`.
 `id-workload-<name>` trusts `<github_repository_subject_prefix>:environment:lab-apply-<name>`.
 `uami-<name>` has no federated credential. It is what the lab app runs as.
+`id-sqladmin-<name>` trusts `<github_repository_subject_prefix>:environment:lab-apply-<name>` and holds no Azure role.
 
 ## Access
 
