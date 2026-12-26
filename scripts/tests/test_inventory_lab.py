@@ -127,6 +127,59 @@ class InventoryLabTest(unittest.TestCase):
         self.assertIn("allow-no-subscriptions: true", block)
         self.assertNotIn("subscription-id:", block)
 
+    def test_check_17_reads_v2_sign_in_and_rejects_flat_or_open_settings(self):
+        spec = importlib.util.spec_from_file_location(
+            "verify_inventory", ROOT / "scripts/verify-inventory.py"
+        )
+        verify = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verify)
+        v2 = {
+            "properties": {
+                "platform": {"enabled": True},
+                "globalValidation": {
+                    "requireAuthentication": True,
+                    "unauthenticatedClientAction": "RedirectToLoginPage",
+                    "excludedPaths": ["/health"],
+                },
+            }
+        }
+        self.assertTrue(verify.sign_in_ok(v2))
+        self.assertFalse(verify.sign_in_ok({
+            "enabled": True,
+            "unauthenticatedClientAction": "RedirectToLoginPage",
+            "excludedPaths": ["/health"],
+        }))
+        off = {
+            "properties": {
+                "platform": {"enabled": False},
+                "globalValidation": {
+                    "requireAuthentication": True,
+                    "unauthenticatedClientAction": "RedirectToLoginPage",
+                    "excludedPaths": ["/health"],
+                },
+            }
+        }
+        self.assertFalse(verify.sign_in_ok(off))
+        missing_health = {
+            "properties": {
+                "platform": {"enabled": True},
+                "globalValidation": {
+                    "requireAuthentication": True,
+                    "unauthenticatedClientAction": "RedirectToLoginPage",
+                    "excludedPaths": [],
+                },
+            }
+        }
+        self.assertFalse(verify.sign_in_ok(missing_health))
+        self.assertFalse(verify.sign_in_ok(None))
+        self.assertIn("authsettingsV2/list?api-version=2023-12-01", VERIFY)
+        self.assertNotIn('az("webapp", "auth", "show"', VERIFY)
+
+    def test_page_shows_product_id_column(self):
+        source = (ROOT / "infra/labs/inventory/web/app.py").read_text()
+        self.assertIn("<th>ID</th><th>Product</th><th>Stock</th><th>Minimum</th>", source)
+        self.assertIn("{{ item.product_id }}", source)
+
     def test_web_zip_imports_app_from_unpacked_folder_only(self):
         spec = importlib.util.spec_from_file_location(
             "publish_inventory", ROOT / "scripts/publish-inventory.py"
@@ -179,6 +232,12 @@ class InventoryLabTest(unittest.TestCase):
                         "bad = client.post('/products', data={'name': 'x'}, "
                         "headers={'Origin': 'https://other.example'})\n"
                         "assert bad.status_code == 403\n"
+                        "app.list_products = lambda: [{"
+                        "'product_id': 1, 'name': 'Test bandages', "
+                        "'stock': 8, 'minimum': 3}]\n"
+                        "page = client.get('/').get_data(as_text=True)\n"
+                        "assert '<th>ID</th><th>Product</th><th>Stock</th><th>Minimum</th>' in page\n"
+                        "assert '>1</td>' in page and 'Test bandages' in page\n"
                         "print(app.app.name)\n"
                     ),
                     str(unpacked),

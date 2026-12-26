@@ -64,6 +64,40 @@ def location_key(value):
     return "".join(str(value or "").lower().split())
 
 
+def auth_properties(auth):
+    if not isinstance(auth, dict):
+        return {}
+    props = auth.get("properties")
+    if isinstance(props, dict):
+        return props
+    return auth
+
+
+def sign_in_ok(auth):
+    props = auth_properties(auth)
+    platform = props.get("platform") or {}
+    validation = props.get("globalValidation") or {}
+    excluded = validation.get("excludedPaths") or []
+    return (
+        platform.get("enabled") is True
+        and validation.get("requireAuthentication") is True
+        and validation.get("unauthenticatedClientAction") == "RedirectToLoginPage"
+        and "/health" in excluded
+    )
+
+
+def read_auth_v2(web_id):
+    if not web_id:
+        return None
+    return az(
+        "rest",
+        "--method",
+        "get",
+        "--url",
+        f"{web_id}/config/authsettingsV2/list?api-version=2023-12-01",
+    )
+
+
 def extra_roles(assignments, plan_principal, teardown_principal=None):
     extra = set()
     allowed_settings = {principal for principal in (plan_principal, teardown_principal) if principal}
@@ -149,13 +183,10 @@ def main():
     check(16, f"{WEB} is in {DATA_LOCATION}",
           location_key(web.get("location")) == DATA_LOCATION,
           web.get("location"))
-    auth = az("webapp", "auth", "show", "-g", GROUP, "-n", WEB) or {}
-    excluded = ((auth.get("globalValidation") or {}).get("excludedPaths")
-                or auth.get("excludedPaths") or [])
+    auth = read_auth_v2(web.get("id"))
     check(17, "web app sign-in is on and /health is excluded",
-          (auth.get("platform") or {}).get("enabled") is True
-          and "/health" in excluded,
-          excluded)
+          sign_in_ok(auth),
+          "auth settings unreadable" if auth is None else "sign-in settings not as declared")
 
     openai = az("cognitiveservices", "account", "show", "-g", GROUP, "-n", OPENAI) or {}
     check(18, f"{OPENAI} exists", openai.get("name") == OPENAI, openai.get("name"))
