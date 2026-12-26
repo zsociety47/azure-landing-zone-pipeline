@@ -125,11 +125,16 @@ def main():
         number += 1
 
         principals = {}
-        for identity, subject in (
+        identity_subjects = [
             (f"id-plan-{lab}", f"{REPO}:environment:lab-plan-{lab}"),
             (f"id-workload-{lab}", f"{REPO}:environment:lab-apply-{lab}"),
             (f"uami-{lab}", None),
-        ):
+        ]
+        if spec.get("sql_admin") is True:
+            identity_subjects.append(
+                (f"id-sqladmin-{lab}", f"{REPO}:environment:lab-apply-{lab}")
+            )
+        for identity, subject in identity_subjects:
             found = az("identity", "show", "-n", identity, "-g", group_name) or {}
             principals[identity] = found.get("principalId")
             creds = az("identity", "federated-credential", "list",
@@ -226,6 +231,17 @@ def main():
         check(number, f"uami-{lab} holds exactly the listed subscription, workspace, and group roles",
               principals.get(f"uami-{lab}") is not None and uami_got == uami_want, uami_got)
         number += 1
+
+        if spec.get("sql_admin") is True:
+            sql_admin_id = principals.get(f"id-sqladmin-{lab}")
+            sql_admin_got = sorted(
+                a["roleDefinitionName"]
+                for a in assignments
+                if sql_admin_id and a["principalId"] == sql_admin_id
+            )
+            check(number, f"id-sqladmin-{lab} holds no role assignment anywhere",
+                  sql_admin_id is not None and sql_admin_got == [], sql_admin_got)
+            number += 1
 
         teardown = az("identity", "show", "-n", "id-teardown", "-g", PLATFORM_RG) or {}
         teardown_id = teardown.get("principalId")

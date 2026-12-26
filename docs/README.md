@@ -7,6 +7,7 @@
 | Checklist: what is left | [plan/checklist.md](plan/checklist.md) |
 | Lessons | [LESSONS.md](LESSONS.md) |
 | Uptime monitor, one page | [plan/uptime-monitor.md](plan/uptime-monitor.md) |
+| Inventory tracker, one page | [plan/inventory.md](plan/inventory.md) |
 | Backup lab phase 1, one page | [plan/backup-phase-1.md](plan/backup-phase-1.md) |
 | Backup phase 1 recovery runbook | [runbook-backup-phase-1.md](runbook-backup-phase-1.md) |
 | The lab series on one platform | [diagrams/lab-series.md](diagrams/lab-series.md) |

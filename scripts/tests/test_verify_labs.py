@@ -54,6 +54,27 @@ class VerifyLabsTest(unittest.TestCase):
             ],
         )
 
+    def test_inventory_group_roles_are_lab_group_only(self):
+        want = mod.uami_role_wants({
+            "group_roles": [
+                "Azure Service Bus Data Sender",
+                "Azure Service Bus Data Receiver",
+                "Cognitive Services OpenAI User",
+                "Storage Blob Data Owner",
+                "Monitoring Metrics Publisher",
+            ],
+        })
+        self.assertEqual(
+            want,
+            [
+                ("Azure Service Bus Data Receiver", "lab group"),
+                ("Azure Service Bus Data Sender", "lab group"),
+                ("Cognitive Services OpenAI User", "lab group"),
+                ("Monitoring Metrics Publisher", "lab group"),
+                ("Storage Blob Data Owner", "lab group"),
+            ],
+        )
+
     def test_backup_wants_workspace_role_only(self):
         want = mod.uami_role_wants({
             "workspace_roles": ["Log Analytics Data Reader"],

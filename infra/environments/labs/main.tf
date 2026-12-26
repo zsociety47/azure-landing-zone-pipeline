@@ -30,4 +30,5 @@ module "lab" {
   app_settings_read_role_definition_id = data.azurerm_role_definition.app_settings_read.role_definition_resource_id
   platform_links                       = each.value.platform_links
   platform_links_role_definition_id    = data.azurerm_role_definition.platform_links.role_definition_resource_id
+  sql_admin                            = each.value.sql_admin
 }

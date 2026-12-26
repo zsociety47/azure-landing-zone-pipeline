@@ -17,6 +17,7 @@ LAB_STATE_RG = f"rg-labstate-{SUFFIX}"
 LAB_ACCOUNT = f"stlabstate{SUFFIX}"
 NAME = re.compile(r"^[a-z0-9]{3,12}$")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+LABS_FILE = ROOT / "infra/environments/labs/labs.auto.tfvars.json"
 MANAGEMENT_TFVARS = ROOT / "infra/environments/management"
 BACKUP_ACCOUNT = f"stbackup{SUFFIX}"
 BACKUP_SCOPE_SUFFIX = f"/storageaccounts/{BACKUP_ACCOUNT}".lower()
@@ -79,6 +80,16 @@ def leftover_backup_blob_roles():
     return leftover_blob_roles(BACKUP_SCOPE_SUFFIX)
 
 
+def lab_wants_sql_admin(lab):
+    """True when labs.auto.tfvars.json sets sql_admin for this lab."""
+    try:
+        data = json.loads(LABS_FILE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+    spec = (data.get("labs") or {}).get(lab) or {}
+    return spec.get("sql_admin") is True
+
+
 def tag_keys(tags):
     """Public logs may show tag keys. Tag values stay out."""
     if not isinstance(tags, dict) or not tags:
@@ -102,7 +113,11 @@ def main(argv):
     lab = argv[1]
     group_name = f"rg-{lab}-{SUFFIX}"
     container = f"lab-{lab}"
-    want_identities = sorted([f"id-plan-{lab}", f"id-workload-{lab}", f"uami-{lab}"])
+    want_identities = [f"id-plan-{lab}", f"id-workload-{lab}", f"uami-{lab}"]
+    if lab_wants_sql_admin(lab):
+        want_identities.append(f"id-sqladmin-{lab}")
+    want_identities = sorted(want_identities)
+    identity_label = "four" if lab_wants_sql_admin(lab) else "three"
     want_tag_keys = {"owner", "project", "expires-on"}
 
     account = az("account", "show")
@@ -116,7 +131,7 @@ def main(argv):
 
     resources = az("resource", "list", "-g", group_name) or []
     names = sorted(item.get("name") for item in resources if item.get("name"))
-    check(2, f"{group_name} contains exactly the three vended identities, with no Logic App, alert, or workbook left",
+    check(2, f"{group_name} contains exactly the {identity_label} vended identities, with no Logic App, alert, or workbook left",
           names == want_identities, names)
 
     box = az("storage", "container-rm", "show", "--storage-account", LAB_ACCOUNT,

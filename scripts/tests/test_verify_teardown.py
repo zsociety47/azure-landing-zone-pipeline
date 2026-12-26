@@ -218,5 +218,62 @@ class VerifyUptimeTeardownTest(unittest.TestCase):
         self.assertIn("07  by-hand Storage Blob Data Contributor is gone: PASS", output)
 
 
+def inventory_clean_az(*args):
+    if args[:2] == ("account", "show"):
+        return {"id": "example"}
+    if args[:2] == ("group", "show"):
+        return {
+            "name": "rg-inventory-zeon01",
+            "tags": {
+                "owner": "zeon",
+                "project": "azure-landing-zone-pipeline",
+                "expires-on": "2027-01-31",
+            },
+        }
+    if args[:2] == ("resource", "list"):
+        return [
+            {"name": "id-plan-inventory"},
+            {"name": "id-workload-inventory"},
+            {"name": "uami-inventory"},
+            {"name": "id-sqladmin-inventory"},
+        ]
+    if args[:3] == ("storage", "container-rm", "show"):
+        return {"name": "lab-inventory"}
+    if args[:3] == ("storage", "blob", "show"):
+        return {"name": "landing-zone-inventory.tfstate"}
+    return {"name": "present"}
+
+
+class VerifyInventoryTeardownTest(unittest.TestCase):
+    def test_sql_admin_lab_wants_four_identities(self):
+        self.assertTrue(mod.lab_wants_sql_admin("inventory"))
+        self.assertFalse(mod.lab_wants_sql_admin("uptime"))
+
+    def test_missing_sql_admin_identity_fails_check_2(self):
+        def fake_az(*args):
+            if args[:2] == ("resource", "list"):
+                return [
+                    {"name": "id-plan-inventory"},
+                    {"name": "id-workload-inventory"},
+                    {"name": "uami-inventory"},
+                ]
+            return inventory_clean_az(*args)
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "inventory"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("02  rg-inventory-zeon01 contains exactly the four vended identities", output)
+
+    def test_clean_inventory_teardown_passes(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=inventory_clean_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "inventory"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("02  rg-inventory-zeon01 contains exactly the four vended identities, with no Logic App, alert, or workbook left: PASS", output)
+
+
 if __name__ == "__main__":
     unittest.main()

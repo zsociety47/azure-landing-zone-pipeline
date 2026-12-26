@@ -100,6 +100,7 @@ variable "labs" {
     callback_url_access = optional(bool, false)
     app_settings_read   = optional(bool, false)
     platform_links      = optional(bool, false)
+    sql_admin           = optional(bool, false)
   }))
   default = {}
 }

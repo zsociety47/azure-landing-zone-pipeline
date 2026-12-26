@@ -1,6 +1,7 @@
 # One lab: a tagged group, three identities, one state container, and
-# the role assignments those identities need. No policy, network,
-# budget, or Key Vault.
+# the role assignments those identities need. A lab that sets sql_admin
+# also gets id-sqladmin-<name>, with GitHub sign-in and no Azure roles.
+# No policy, network, budget, or Key Vault.
 
 locals {
   tags = {
@@ -57,6 +58,26 @@ resource "azurerm_federated_identity_credential" "plan" {
 resource "azurerm_federated_identity_credential" "workload" {
   name                      = "github-lab-apply"
   user_assigned_identity_id = azurerm_user_assigned_identity.workload.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = local.apply_subject
+}
+
+# Database admin identity. Same apply subject as id-workload. No roles.
+resource "azurerm_user_assigned_identity" "sql_admin" {
+  count = var.sql_admin ? 1 : 0
+
+  name                = "id-sqladmin-${var.name}"
+  location            = azurerm_resource_group.lab.location
+  resource_group_name = azurerm_resource_group.lab.name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "sql_admin" {
+  count = var.sql_admin ? 1 : 0
+
+  name                      = "github-lab-sqladmin"
+  user_assigned_identity_id = azurerm_user_assigned_identity.sql_admin[0].id
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = "https://token.actions.githubusercontent.com"
   subject                   = local.apply_subject

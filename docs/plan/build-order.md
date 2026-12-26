@@ -58,7 +58,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** the page is broken on purpose, both alerts arrive, there is a measured detection time, and stopping the checks raises its own alert.
 
 ## Step 5. Inventory tracker
-**Status:** designed. Still open: database sign-in setup and where its code lives.
+**Status:** designed. Code lives in `infra/labs/inventory`; database sign-in, database network and web app sign-in decided (26 December). Details: `docs/plan/inventory.md`.
 
 - [ ] Second platform change: queue and AI permissions, and switching on those Azure services
 - [ ] Small web app: see stock, add a product, record a sale, log a shipment, set a minimum level
