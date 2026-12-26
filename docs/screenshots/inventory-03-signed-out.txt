@@ -1,0 +1,10 @@
+Signed-out checks, 26 December 2026. Tenant id, client id, nonce and state omitted.
+
+GET https://app-inventory-zeon01.azurewebsites.net/
+HTTP 302 Found
+Location host: login.microsoftonline.com
+The request redirects to Microsoft sign-in.
+
+GET https://app-inventory-zeon01.azurewebsites.net/health
+HTTP 200
+{"ok":true}

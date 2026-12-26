@@ -63,6 +63,18 @@ Left out on purpose: private networking, supplier ordering, extra dashboards, Ke
 
 Every apply also gets a verify script.
 
+### Results, 26 December
+
+- Resource list: [inventory-01-resources.png](../screenshots/inventory-01-resources.png)
+- App table: [inventory-02-app.png](../screenshots/inventory-02-app.png). Test bandages 7/3, gauze 30/10, gloves 50/15, tape 15/20.
+- Signed out: [inventory-03-signed-out.txt](../screenshots/inventory-03-signed-out.txt). The page redirects to Microsoft sign-in. `/health` returns 200.
+- Sales: [inventory-04-sales.txt](../screenshots/inventory-04-sales.txt). `proof-duplicate-1` applied, then duplicate. Oversell and unknown product both failed.
+- Queue: [inventory-05-dead-letter.png](../screenshots/inventory-05-dead-letter.png). `sbq-sales` has 0 active messages and 2 dead-lettered messages.
+- Alert email: [inventory-06-alert-email.png](../screenshots/inventory-06-alert-email.png). `alert-inventory-deadletter` Fired at 3:32 PM Eastern.
+- Restock email: [inventory-07-restock-email.png](../screenshots/inventory-07-restock-email.png). 32 sales. Only tape is below minimum. Gmail showed its "couldn't verify" warning. The email lists product numbers, not names.
+- Logic App: [inventory-08-logic-run.png](../screenshots/inventory-08-logic-run.png). `logic-inventory` run at 3:46:04 PM succeeded. The run was not opened.
+- Verify: [inventory-09-verify.txt](../screenshots/inventory-09-verify.txt). 25 of 25 checks passed.
+
 ## Order
 
 1. Platform change: database admin identity, queue and AI permissions, switching on the Azure services (check AI quota right after).
