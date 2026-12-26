@@ -22,11 +22,12 @@ resource "azurerm_function_app_flex_consumption" "uptime" {
   storage_authentication_type       = "UserAssignedIdentity"
   storage_user_assigned_identity_id = data.azurerm_user_assigned_identity.uptime.id
 
-  runtime_name           = "python"
-  runtime_version        = "3.13"
-  maximum_instance_count = 40
-  instance_memory_in_mb  = 2048
-  https_only             = true
+  runtime_name                                   = "python"
+  runtime_version                                = "3.13"
+  maximum_instance_count                         = 40
+  instance_memory_in_mb                          = 2048
+  https_only                                     = true
+  webdeploy_publish_basic_authentication_enabled = false
 
   identity {
     type         = "UserAssigned"

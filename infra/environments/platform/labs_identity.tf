@@ -1,7 +1,8 @@
 # id-labs applies the labs root (decisions 51 and 54). It signs in only
 # from the labs-apply environment, which waits for approval. Applied by
 # hand with this root. Its grant condition is the id-platform list plus
-# the callback URL role and the platform links role.
+# the callback URL role, the platform links role, and the app settings
+# read role.
 
 resource "azurerm_user_assigned_identity" "labs" {
   name                = "id-labs"
@@ -101,6 +102,23 @@ resource "azurerm_role_definition" "callback_url" {
   permissions {
     actions = [
       "Microsoft.Logic/workflows/triggers/listCallbackUrl/action",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+# One action: list function app settings. Assigned on a lab group
+# only, and only when that lab sets app_settings_read. Reader cannot
+# list those settings. This role cannot deploy code.
+resource "azurerm_role_definition" "app_settings_read" {
+  name        = "Lab App Settings Read (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "List function app settings. Assigned on a lab resource group only."
+
+  permissions {
+    actions = [
+      "Microsoft.Web/sites/config/list/action",
     ]
   }
 

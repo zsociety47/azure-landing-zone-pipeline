@@ -20,7 +20,8 @@ class UptimeLabTest(unittest.TestCase):
 
     def test_function_uses_identity_and_python_313(self):
         self.assertIn('storage_authentication_type       = "UserAssignedIdentity"', FUNCTION)
-        self.assertIn('runtime_version        = "3.13"', FUNCTION)
+        self.assertIn('runtime_version                                = "3.13"', FUNCTION)
+        self.assertIn("webdeploy_publish_basic_authentication_enabled = false", FUNCTION)
         self.assertIn("uami-uptime", (ROOT / "infra/labs/uptime/data.tf").read_text())
         self.assertNotIn("storage_access_key", FUNCTION)
 

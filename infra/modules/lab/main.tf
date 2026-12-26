@@ -174,6 +174,31 @@ resource "azurerm_role_assignment" "teardown_callback_url" {
   description                      = "Lets teardown read this lab's Logic App callback URL."
 }
 
+# Only a lab that sets the flag gets this one-action role.
+# Reader cannot list function app settings. The Lab Teardown role
+# is not widened.
+resource "azurerm_role_assignment" "plan_app_settings_read" {
+  count = var.app_settings_read ? 1 : 0
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_id               = var.app_settings_read_role_definition_id
+  principal_id                     = azurerm_user_assigned_identity.plan.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the lab plan identity list this lab's function app settings."
+}
+
+resource "azurerm_role_assignment" "teardown_app_settings_read" {
+  count = var.app_settings_read ? 1 : 0
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_id               = var.app_settings_read_role_definition_id
+  principal_id                     = var.teardown_principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets teardown list this lab's function app settings."
+}
+
 # Decision 59: only a lab that sets the flag gets this two-action role,
 # and only on the two platform items. Never on the group or subscription.
 resource "azurerm_role_assignment" "workload_platform_action_group" {

@@ -151,6 +151,18 @@ variable "callback_url_access" {
   default     = false
 }
 
+variable "app_settings_read" {
+  description = "When true, give the plan and teardown identities the app settings read role on this lab group."
+  type        = bool
+  default     = false
+}
+
+variable "app_settings_read_role_definition_id" {
+  description = "Role definition id of the Lab App Settings Read custom role. Do not print it."
+  type        = string
+  sensitive   = true
+}
+
 variable "callback_url_role_definition_id" {
   description = "Role definition id of the Lab Callback URL custom role. Do not print it."
   type        = string

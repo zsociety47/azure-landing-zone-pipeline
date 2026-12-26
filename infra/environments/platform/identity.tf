@@ -41,12 +41,13 @@ AND
  )
 )
 EOT
-  # id-labs may also grant the callback URL role and the platform links role.
-  # id-platform may not.
+  # id-labs may also grant the callback URL role, the platform links role,
+  # and the app settings read role. id-platform may not.
   labs_grantable_role_guids = concat(
     local.grantable_role_guids,
     [basename(azurerm_role_definition.callback_url.role_definition_resource_id)],
     [basename(azurerm_role_definition.platform_links.role_definition_resource_id)],
+    [basename(azurerm_role_definition.app_settings_read.role_definition_resource_id)],
   )
   labs_grant_condition = <<-EOT
 (

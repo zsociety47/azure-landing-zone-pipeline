@@ -31,6 +31,7 @@ GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Monitoring Metrics Publisher"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
+APP_SETTINGS_ROLE = f"Lab App Settings Read ({SUFFIX})"
 PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
 CONNECTION_NAME = f"outlook-platform-{SUFFIX}"
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
@@ -164,6 +165,7 @@ expected = {
             (TEARDOWN_ROLE, f"rg-{lab}-{SUFFIX}"),
             ("Storage Blob Data Contributor", f"lab-{lab}"),
         ] + ([(CALLBACK_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("callback_url_access") is True else [])
+        + ([(APP_SETTINGS_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("app_settings_read") is True else [])
     ],
 }
 for number, (name, want) in enumerate(expected.items(), start=9):
@@ -208,17 +210,19 @@ labs_condition = next((a.get("condition") or "" for a in assignments
                        if principals.get("id-labs")
                        and a["principalId"] == principals["id-labs"]
                        and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
-labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE, PLATFORM_LINKS_ROLE]
+labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE, PLATFORM_LINKS_ROLE, APP_SETTINGS_ROLE]
               for r in (az("role", "definition", "list", "--name", n) or [])]
 labs_listed = {g.strip() for part in labs_condition.split("GuidEquals {")[1:]
                for g in part.split("}")[0].split(",")}
 callback_guids = {r["name"] for r in (az("role", "definition", "list", "--name", CALLBACK_ROLE) or [])}
 platform_links_guids = {r["name"] for r in (az("role", "definition", "list", "--name", PLATFORM_LINKS_ROLE) or [])}
-check(18, "id-labs role granting is the platform allow-list plus the callback URL and platform links roles, and only to app identities",
-      len(labs_guids) == len(GRANTABLE) + 3 and labs_listed == set(labs_guids)
+app_settings_guids = {r["name"] for r in (az("role", "definition", "list", "--name", APP_SETTINGS_ROLE) or [])}
+check(18, "id-labs role granting is the platform allow-list plus the callback URL, platform links, and app settings read roles, and only to app identities",
+      len(labs_guids) == len(GRANTABLE) + 4 and labs_listed == set(labs_guids)
       and labs_condition.count("'ServicePrincipal'") == 2
       and "roleAssignments/write" in labs_condition and "roleAssignments/delete" in labs_condition
-      and callback_guids.isdisjoint(listed) and platform_links_guids.isdisjoint(listed) and condition != "")
+      and callback_guids.isdisjoint(listed) and platform_links_guids.isdisjoint(listed)
+      and app_settings_guids.isdisjoint(listed) and condition != "")
 
 labs_state_on_main = any(
     a["principalId"] == principals.get("id-labs")
@@ -251,5 +255,12 @@ has_delete_lock = any(lock.get("level") == "CanNotDelete" for lock in locks)
 check(21, f"{CONNECTION_NAME} exists, reads Connected, and has a delete lock",
       bool(connection) and connection_status == "Connected" and has_delete_lock,
       "missing" if not connection else f"status {connection_status or 'unknown'}, delete lock {has_delete_lock}")
+
+app_settings_roles = az("role", "definition", "list", "--name", APP_SETTINGS_ROLE) or []
+app_settings_perms = app_settings_roles[0]["permissions"][0] if len(app_settings_roles) == 1 else {}
+check(22, f"{APP_SETTINGS_ROLE}: only Microsoft.Web/sites/config/list/action",
+      set(app_settings_perms.get("actions", [])) == {"Microsoft.Web/sites/config/list/action"}
+      and not app_settings_perms.get("notActions") and not app_settings_perms.get("dataActions"),
+      app_settings_perms.get("actions", "missing"))
 
 sys.exit(1 if failed else 0)
