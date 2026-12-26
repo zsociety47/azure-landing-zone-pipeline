@@ -22,6 +22,7 @@ PROJECT = "azure-landing-zone-pipeline"
 REPO = "repo:zsociety47@122703085/azure-landing-zone-pipeline@1491779275"
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
+APP_SETTINGS_ROLE = f"Lab App Settings Read ({SUFFIX})"
 PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
 KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
@@ -159,16 +160,23 @@ def main():
             )
 
         callback = spec.get("callback_url_access") is True
+        app_settings = spec.get("app_settings_read") is True
         plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
         if callback:
             plan_want.append((CALLBACK_ROLE, "lab group"))
+        if app_settings:
+            plan_want.append((APP_SETTINGS_ROLE, "lab group"))
         plan_got = held(principals.get(f"id-plan-{lab}"), {
             group_id: "lab group",
             container_id: "lab container",
         })
         plan_label = f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container"
-        if callback:
-            plan_label = f"id-plan-{lab} holds exactly Reader and {CALLBACK_ROLE} on the group and Blob Data Reader on its container"
+        extra_plan_roles = [role for flag, role in ((callback, CALLBACK_ROLE), (app_settings, APP_SETTINGS_ROLE)) if flag]
+        if extra_plan_roles:
+            plan_label = (
+                f"id-plan-{lab} holds exactly Reader and {', '.join(extra_plan_roles)} "
+                f"on the group and Blob Data Reader on its container"
+            )
         check(number, plan_label,
               principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
         number += 1
@@ -233,9 +241,15 @@ def main():
         teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
         if callback:
             teardown_want.append((CALLBACK_ROLE, "lab group"))
+        if app_settings:
+            teardown_want.append((APP_SETTINGS_ROLE, "lab group"))
         teardown_label = f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}"
-        if callback:
-            teardown_label = f"id-teardown holds Lab Teardown and {CALLBACK_ROLE} on {group_name} and Blob Data Contributor on {container}"
+        extra_teardown_roles = [role for flag, role in ((callback, CALLBACK_ROLE), (app_settings, APP_SETTINGS_ROLE)) if flag]
+        if extra_teardown_roles:
+            teardown_label = (
+                f"id-teardown holds Lab Teardown and {', '.join(extra_teardown_roles)} "
+                f"on {group_name} and Blob Data Contributor on {container}"
+            )
         check(number, teardown_label,
               teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
         number += 1

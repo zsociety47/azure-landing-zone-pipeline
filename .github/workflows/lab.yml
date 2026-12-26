@@ -205,3 +205,66 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/publish-uptime.py
+
+  replan:
+    name: replan
+    needs: apply
+    if: inputs.mode == 'apply'
+    runs-on: ubuntu-latest
+    environment: lab-plan-${{ inputs.lab }}
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+      TF_VAR_alert_phone: ${{ secrets.ALERT_PHONE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.15.0" # versions.tf requires ~> 1.15.0
+          terraform_wrapper: false
+
+      - name: Init
+        working-directory: infra/labs/${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          if ! terraform init -input=false >init.txt 2>init.err; then
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors init.err
+            rm -f init.txt init.err
+            exit 1
+          fi
+          rm -f init.txt init.err
+          echo "Initialized."
+
+      - name: Plan after apply
+        working-directory: infra/labs/${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f plan.txt plan.err plan.json show.err tfplan' EXIT
+          set +e
+          terraform plan -detailed-exitcode -lock=false -input=false -no-color -out=tfplan >plan.txt 2>plan.err
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            rm -f plan.txt plan.err tfplan
+            echo "No remaining changes."
+            exit 0
+          fi
+          if [ "$status" -eq 2 ]; then
+            rm -f plan.txt plan.err
+            if ! terraform show -json tfplan >plan.json 2>show.err; then
+              python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors show.err
+              exit 1
+            fi
+            rm -f show.err tfplan
+            python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" addresses plan.json
+            rm -f plan.json
+            echo "The plan identity still sees changes after apply."
+            exit 1
+          fi
+          python3 "$GITHUB_WORKSPACE/scripts/terraform-public.py" errors plan.err
+          exit 1

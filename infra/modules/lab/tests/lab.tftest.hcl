@@ -33,20 +33,21 @@ mock_provider "azurerm" {
 }
 
 variables {
-  name                              = "costdash"
-  expires_on                        = "2026-12-31"
-  subscription_roles                = ["Cost Management Reader", "Log Analytics Data Reader"]
-  location                          = "East US"
-  name_suffix                       = "zeon01"
-  owner                             = "zeon"
-  project                           = "azure-landing-zone-pipeline"
-  subscription_id                   = "00000000-0000-0000-0000-000000000000"
-  github_repository_subject_prefix  = "repo:example@1/example@2"
-  lab_state_storage_account_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
-  teardown_principal_id             = "00000000-0000-0000-0000-000000000001"
-  teardown_role_definition_id       = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
-  callback_url_role_definition_id   = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
-  platform_links_role_definition_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000004"
+  name                                 = "costdash"
+  expires_on                           = "2026-12-31"
+  subscription_roles                   = ["Cost Management Reader", "Log Analytics Data Reader"]
+  location                             = "East US"
+  name_suffix                          = "zeon01"
+  owner                                = "zeon"
+  project                              = "azure-landing-zone-pipeline"
+  subscription_id                      = "00000000-0000-0000-0000-000000000000"
+  github_repository_subject_prefix     = "repo:example@1/example@2"
+  lab_state_storage_account_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.Storage/storageAccounts/stexample"
+  teardown_principal_id                = "00000000-0000-0000-0000-000000000001"
+  teardown_role_definition_id          = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000002"
+  callback_url_role_definition_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
+  app_settings_read_role_definition_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000005"
+  platform_links_role_definition_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000004"
 }
 
 run "plans_one_lab" {
@@ -121,6 +122,14 @@ run "plans_one_lab" {
       length(azurerm_role_assignment.teardown_callback_url) == 0
     )
     error_message = "The callback URL role must stay off unless callback_url_access is true."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.plan_app_settings_read) == 0 &&
+      length(azurerm_role_assignment.teardown_app_settings_read) == 0
+    )
+    error_message = "The app settings read role must stay off unless app_settings_read is true."
   }
 
   assert {
@@ -239,6 +248,31 @@ run "assigns_callback_url_when_flag_true" {
       azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
     )
     error_message = "id-teardown must get the callback URL role on the lab group, and keep the Lab Teardown role."
+  }
+}
+
+run "assigns_app_settings_read_when_flag_true" {
+  command = plan
+
+  variables {
+    app_settings_read = true
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.plan_app_settings_read) == 1 &&
+      azurerm_role_assignment.plan_app_settings_read[0].role_definition_id == var.app_settings_read_role_definition_id
+    )
+    error_message = "id-plan must get the app settings read role on the lab group when the flag is true."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.teardown_app_settings_read) == 1 &&
+      azurerm_role_assignment.teardown_app_settings_read[0].role_definition_id == var.app_settings_read_role_definition_id &&
+      azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
+    )
+    error_message = "id-teardown must get the app settings read role on the lab group, and keep the Lab Teardown role."
   }
 }
 

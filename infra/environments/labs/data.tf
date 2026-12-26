@@ -22,6 +22,11 @@ data "azurerm_role_definition" "callback_url" {
   scope = data.azurerm_subscription.current.id
 }
 
+data "azurerm_role_definition" "app_settings_read" {
+  name  = var.app_settings_read_role_name
+  scope = data.azurerm_subscription.current.id
+}
+
 data "azurerm_role_definition" "platform_links" {
   name  = var.platform_links_role_name
   scope = data.azurerm_subscription.current.id

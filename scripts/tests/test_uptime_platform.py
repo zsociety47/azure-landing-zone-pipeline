@@ -23,6 +23,9 @@ class UptimePlatformTest(unittest.TestCase):
             LABS["labs"]["uptime"]["group_roles"],
             ["Storage Blob Data Owner", ROLE],
         )
+        self.assertTrue(LABS["labs"]["uptime"]["app_settings_read"])
+        self.assertNotIn("app_settings_read", LABS["labs"]["cost"])
+        self.assertNotIn("app_settings_read", LABS["labs"]["backup"])
 
 
 if __name__ == "__main__":

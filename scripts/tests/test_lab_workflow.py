@@ -84,6 +84,17 @@ class LabWorkflowTest(unittest.TestCase):
         self.assertLess(apply_at, publish_at)
         self.assertIn("if: inputs.lab == 'uptime'", LAB)
 
+    def test_replan_uses_plan_identity_after_apply(self):
+        self.assertIn("name: replan", LAB)
+        self.assertIn("needs: apply", LAB)
+        self.assertIn("environment: lab-plan-${{ inputs.lab }}", LAB)
+        self.assertIn("terraform plan -detailed-exitcode -lock=false", LAB)
+        self.assertIn("scripts/terraform-public.py\" addresses", LAB)
+        self.assertNotIn("upload-artifact", LAB)
+        apply_at = LAB.index("\n  apply:\n")
+        replan_at = LAB.index("\n  replan:\n")
+        self.assertLess(apply_at, replan_at)
+
 
 
 if __name__ == "__main__":

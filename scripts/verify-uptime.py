@@ -20,6 +20,8 @@ PAGE_DOWN = "alert-uptime-page-down"
 CHECKS_STOPPED = "alert-uptime-checks-stopped"
 WEB_TEST = "webtest-uptime-page"
 PLAN_IDENTITY = "id-plan-uptime"
+TEARDOWN_IDENTITY = "id-teardown"
+APP_SETTINGS_ROLE = "Lab App Settings Read (zeon01)"
 TAGS = {"owner", "project", "expires-on"}
 VENDED_ROLES = {
     "Contributor",
@@ -52,17 +54,30 @@ def local_auth_off(resource):
     return ((resource or {}).get("properties") or {}).get("DisableLocalAuth") is True
 
 
-def extra_roles(assignments, plan_principal):
-    """Role names on the group that nothing declares. Reader is for the plan identity only."""
+def extra_roles(assignments, plan_principal, teardown_principal=None):
+    """Role names on the group that nothing declares.
+
+    Reader is for the plan identity only. The app settings read role is
+    for the plan and teardown identities only.
+    """
     extra = set()
+    allowed_settings = {principal for principal in (plan_principal, teardown_principal) if principal}
     for item in assignments:
         role = item.get("roleDefinitionName")
+        principal = item.get("principalId")
         if role in VENDED_ROLES:
             continue
-        if role == "Reader" and plan_principal and item.get("principalId") == plan_principal:
+        if role == "Reader" and plan_principal and principal == plan_principal:
+            continue
+        if role == APP_SETTINGS_ROLE and principal in allowed_settings:
             continue
         extra.add(role)
     return sorted(extra)
+
+
+def scm_basic_auth_off(policy):
+    """True only when SCM publishing basic authentication is off."""
+    return ((policy or {}).get("properties") or {}).get("allow") is False
 
 
 def setting_names(app):
@@ -174,9 +189,20 @@ def main():
         identities = az("identity", "list") or []
         plan_principal = next((item.get("principalId") for item in identities
                                if item.get("name") == PLAN_IDENTITY), None)
-        extra = extra_roles(roles, plan_principal)
+        teardown_principal = next((item.get("principalId") for item in identities
+                                   if item.get("name") == TEARDOWN_IDENTITY), None)
+        extra = extra_roles(roles, plan_principal, teardown_principal)
         check(22, "no unexpected extra role names on the uptime group",
               extra == [], extra)
+
+    policy = az("resource", "show", "-g", GROUP,
+                "--namespace", "Microsoft.Web",
+                "--resource-type", "basicPublishingCredentialsPolicies",
+                "--name", "scm",
+                "--parent", f"sites/{FUNCTION}")
+    check(23, "function publishing password sign-in is off",
+          scm_basic_auth_off(policy),
+          ((policy or {}).get("properties") or {}).get("allow"))
 
     return 1 if failed else 0
 

@@ -52,6 +52,14 @@ az monitor app-insights query \
 
 A query that fails to run is a stop. After a healthy check, the page-down query should return 0 rows. The checks-stopped query should return 0 rows once check lines have arrived, and 1 row while no check lines have arrived.
 
+## Plan identity and publishing passwords
+
+The plan identity has Reader, which cannot list function app settings. After the platform and labs applies, check that `id-plan-uptime` and `id-teardown` hold `Lab App Settings Read (zeon01)` on `rg-uptime-zeon01` only. That role has one action: `Microsoft.Web/sites/config/list/action`. If either assignment is missing, the next plan or teardown plan can fail on the function app settings read.
+
+After the uptime apply, check the Source Control Manager (SCM) publishing policy on `func-uptime-zeon01`. If `allow` is false, password sign-in is off. If `allow` is true, password sign-in is still on. `scripts/publish-uptime.py` uses `az functionapp deployment source config-zip`, which Microsoft documents as falling back to Microsoft Entra sign-in when basic authentication is disabled. The script does not read publishing credentials.
+
+After a successful apply, the `lab` workflow runs a second plan as the plan identity. Remaining changes fail that job and print addresses only.
+
 ## If publish fails on host key
 
 Cause: the function app can receive an app setting named `AzureWebJobsStorage` with an empty account key. Shared keys are off, so the host cannot fetch keys, and blob sign-in fails. The identity settings named `AzureWebJobsStorage__accountName`, `AzureWebJobsStorage__clientId`, `AzureWebJobsStorage__credential`, and `AzureWebJobsStorage__blobServiceUri` stay.

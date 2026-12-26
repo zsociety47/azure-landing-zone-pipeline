@@ -60,6 +60,12 @@ variable "callback_url_role_name" {
   default     = "Lab Callback URL (zeon01)"
 }
 
+variable "app_settings_read_role_name" {
+  description = "Custom app settings read role name, including the owner suffix."
+  type        = string
+  default     = "Lab App Settings Read (zeon01)"
+}
+
 variable "platform_links_role_name" {
   description = "Custom platform links role name, including the owner suffix."
   type        = string
@@ -92,6 +98,7 @@ variable "labs" {
     workspace_roles     = optional(set(string), [])
     group_roles         = optional(set(string), [])
     callback_url_access = optional(bool, false)
+    app_settings_read   = optional(bool, false)
     platform_links      = optional(bool, false)
   }))
   default = {}
