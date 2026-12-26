@@ -18,6 +18,8 @@ OPENAI = (ROOT / "infra/labs/inventory/openai.tf").read_text()
 LOGIC = (ROOT / "infra/labs/inventory/logic.tf").read_text()
 ALERTS = (ROOT / "infra/labs/inventory/alerts.tf").read_text()
 STORAGE = (ROOT / "infra/labs/inventory/storage.tf").read_text()
+VARIABLES = (ROOT / "infra/labs/inventory/variables.tf").read_text()
+VERIFY = (ROOT / "scripts/verify-inventory.py").read_text()
 LAB = (ROOT / ".github/workflows/lab.yml").read_text()
 SCHEMA = (ROOT / "scripts/inventory-schema.sql").read_text()
 SETUP = (ROOT / "scripts/setup-inventory-db.py").read_text()
@@ -29,6 +31,16 @@ class InventoryLabTest(unittest.TestCase):
         self.assertIn('sku_name  = "Basic"', SQL)
         self.assertIn('start_ip_address = "0.0.0.0"', SQL)
         self.assertIn("id-sqladmin-inventory", (ROOT / "infra/labs/inventory/data.tf").read_text())
+        self.assertIn("location                      = var.data_location", SQL)
+
+    def test_sql_and_web_use_westus3_and_the_function_stays_in_the_group_region(self):
+        self.assertIn('default     = "westus3"', VARIABLES)
+        self.assertIn("location            = var.data_location", WEB)
+        self.assertEqual(WEB.count("location            = var.data_location"), 2)
+        self.assertIn("location            = data.azurerm_resource_group.lab.location", FUNCTION)
+        self.assertNotIn("var.data_location", FUNCTION)
+        self.assertIn('DATA_LOCATION = "westus3"', VERIFY)
+        self.assertIn("is in {DATA_LOCATION}", VERIFY)
 
     def test_queue_dead_letters_after_three_tries(self):
         self.assertIn('sku                 = "Basic"', BUS)

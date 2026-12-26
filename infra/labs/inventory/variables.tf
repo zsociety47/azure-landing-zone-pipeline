@@ -19,6 +19,17 @@ variable "name_suffix" {
   default     = "zeon01"
 }
 
+variable "data_location" {
+  description = "Region for the SQL server, SQL database, web plan, and web app. East US refused SQL and F1 quota on 26 December."
+  type        = string
+  default     = "westus3"
+
+  validation {
+    condition     = length(trimspace(var.data_location)) > 0
+    error_message = "data_location is empty."
+  }
+}
+
 variable "platform_resource_group_name" {
   description = "Existing platform resource group. Holds the Outlook connection and ag-platform."
   type        = string

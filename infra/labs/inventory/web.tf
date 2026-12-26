@@ -6,7 +6,7 @@
 resource "azurerm_service_plan" "web" {
   name                = local.web_plan_name
   resource_group_name = data.azurerm_resource_group.lab.name
-  location            = data.azurerm_resource_group.lab.location
+  location            = var.data_location
   os_type             = "Linux"
   sku_name            = "F1"
   tags                = local.tags
@@ -16,7 +16,7 @@ resource "azurerm_service_plan" "web" {
 resource "azurerm_linux_web_app" "inventory" { # tflint-ignore: azurerm_app_service_missing_auto_heal_setting
   name                = local.web_app_name
   resource_group_name = data.azurerm_resource_group.lab.name
-  location            = data.azurerm_resource_group.lab.location
+  location            = var.data_location
   service_plan_id     = azurerm_service_plan.web.id
   https_only          = true
 

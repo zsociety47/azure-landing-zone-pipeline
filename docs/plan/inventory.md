@@ -1,6 +1,6 @@
 # Inventory tracker plan
 
-Status: approved 26 December. Nothing is built.
+Status: approved 26 December. Code is merged (pull request 64). The first apply created 12 of 18 resources, then stopped: East US refused the SQL server, and the free web app quota there was zero. SQL and the web app move to West US 3. The lab is not fully built yet.
 
 ## Claim
 
@@ -44,7 +44,8 @@ Each sale carries its own ID. The database accepts an ID only once, so a repeat 
 - Runtime identity: the web app and the function both run as `uami-inventory`, like the other labs (proposed with the platform change).
 - AI model: GPT-5.4 mini, data zone deployment. Nano was planned, but its quota was zero in East US on 26 December.
 - Web app: built-in Microsoft Entra sign-in, owner only. `/health` stays open. The owner registers the app once by hand. No stored secret.
-- Tiers: free web app (F1) and Basic SQL database, about $0.16 a day while the lab is up (Azure public prices, East US, 26 December).
+- Tiers: free web app (F1) and Basic SQL database, about $0.16 a day while the lab is up (Azure public prices, West US 3, 26 December: F1 $0, SQL Basic $0.161 a day).
+- Region: the SQL server, SQL database, web plan, and web app go in West US 3. Everything else stays in East US with the resource group. East US refused SQL for this subscription (`ProvisioningDisabled`) and had free web app (F1) quota 0. The allowed-locations policy is Audit only, so it will flag the West US 3 resources and will not block them.
 - Restock email: a Logic App with the owner's Outlook connection, like the earlier lab emails.
 
 Left out on purpose: private networking, supplier ordering, extra dashboards, Key Vault.
@@ -55,6 +56,7 @@ Left out on purpose: private networking, supplier ordering, extra dashboards, Ke
 | --- | --- |
 | Record one sale, then send the same sale again | Stock drops once |
 | Send a sale that cannot be processed | It lands in the dead-letter queue and the alert arrives |
+| Sell more than is in stock, then sell a product that does not exist | Stock does not change and no sale is recorded in Azure SQL |
 | Open the app signed out | Sign-in page; `/health` still answers |
 | Load 30 days of made-up sales and run the daily email | Advice matches the numbers in the database |
 | Tear the lab down | Verify script passes |
