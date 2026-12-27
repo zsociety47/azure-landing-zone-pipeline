@@ -45,7 +45,7 @@ Updated 26 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Inventory platform change: queue and AI permissions, database admin identity, services switched on, verify scripts pass (26 December)
 - [x] Inventory: applied and verify script passed
 - [x] Inventory: proofs run, screenshots and results saved in docs/screenshots (inventory-01 to 09)
-- [ ] Inventory: teardown
+- [ ] Inventory: teardown (resources removed, state check pending)
 - [ ] Inventory tracker: add it to the uptime monitor
 - [ ] Network (hub and spoke) and backup phase 2
 - [ ] Delete lock on the state group
