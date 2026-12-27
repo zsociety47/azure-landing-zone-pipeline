@@ -1,6 +1,6 @@
 # Inventory tracker plan
 
-Status: approved 26 December. Code is merged (pull request 64). The first apply created 12 of 18 resources, then stopped: East US refused the SQL server, and the free web app quota there was zero. SQL and the web app move to West US 3. The SQL server is renamed to `sql-inventory-zeon02` because the failed East US create still holds `sql-inventory-zeon01`. The lab is not fully built yet.
+Status: proven 26 December. Resources removed, state check pending. The lab was built, verified, and the proof screenshots were saved. Destroy then failed while purging the Azure AI (artificial intelligence) account. The live lab resources are gone. `rg-inventory-zeon01` holds the four identities. Smart Detection was removed by hand. The pipeline teardown verify has not passed yet.
 
 ## Claim
 
@@ -74,6 +74,7 @@ Every apply also gets a verify script.
 - Restock email: [inventory-07-restock-email.png](../screenshots/inventory-07-restock-email.png). 32 sales. Only tape is below minimum. Gmail showed its "couldn't verify" warning. The email lists product numbers, not names.
 - Logic App: [inventory-08-logic-run.png](../screenshots/inventory-08-logic-run.png). `logic-inventory` run at 3:46:04 PM succeeded. The run was not opened.
 - Verify: [inventory-09-verify.txt](../screenshots/inventory-09-verify.txt). 25 of 25 checks passed.
+- Teardown, 26 December: resources removed, state check pending. Destroy run failed on the AI account purge. The four identities remain. Smart Detection was removed by hand. Automatic Smart Detection cleanup is not proven. The Mac verify passed checks 01, 02, 03 and 05. Check 04 failed because this login cannot read the state blob, so the blob is not proven missing. The uptime monitor step was not done.
 
 ## Order
 

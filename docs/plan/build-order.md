@@ -1,6 +1,6 @@
 # Azure lab series: build order
 
-Status as of 25 December 2026.
+Status as of 26 December 2026.
 
 **Scenario:** a regional health system buys a group of outpatient clinics and moves them into Azure without exposing patient records or losing control of the bill. No real patient data. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
@@ -58,13 +58,14 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** the page is broken on purpose, both alerts arrive, there is a measured detection time, and stopping the checks raises its own alert.
 
 ## Step 5. Inventory tracker
-**Status:** designed. Code lives in `infra/labs/inventory`; database sign-in, database network and web app sign-in decided (26 December). Details: `docs/plan/inventory.md`.
+**Status:** proven 26 December. Resources removed, state check pending. Code lives in `infra/labs/inventory`. Details: `docs/plan/inventory.md`.
 
 - [x] Second platform change: queue and AI permissions, and switching on those Azure services (26 December)
-- [ ] Small web app: see stock, add a product, record a sale, log a shipment, set a minimum level
-- [ ] Azure SQL (Structured Query Language) Database, Service Bus queue, stock function
-- [ ] A sale counts only once; alert on a failed sale
-- [ ] Daily AI (artificial intelligence) restock email, checked against 30 days of made-up sales
+- [x] Small web app: see stock, add a product, record a sale, log a shipment, set a minimum level
+- [x] Azure SQL (Structured Query Language) Database, Service Bus queue, stock function
+- [x] A sale counts only once; alert on a failed sale
+- [x] Daily AI (artificial intelligence) restock email, checked against 30 days of made-up sales
+- [ ] Teardown verify: resources removed, state check pending. Smart Detection was removed by hand. Automatic Smart Detection cleanup is not proven.
 
 **Done when:** a sale lowers stock once even if sent twice, a failed sale raises an alert, and the restock email matches the data.
 
@@ -76,8 +77,20 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 - [ ] Proof: records cannot reach reporting
 - [ ] Proof: an unapproved website is blocked and logged
 - [ ] Proof: records storage cannot be reached from the internet
-- [ ] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat), private endpoint
+- [ ] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat); the private endpoint moved to the networking lab (26 December)
 - [ ] Restore the overwritten and deleted disk records
 - [ ] Update the design document from Standard to Basic firewall
+
+### Backup phase two, in order (drafted 26 December)
+Comes after the networking items above. Cursor builds; Zeon approves every commit, merge, apply and Azure change.
+
+1. Turn on the backup service with one approved command. Done when it shows as registered.
+2. Platform change, applied by hand: three disk backup roles on the pipeline's allowed list, vault log switch (off), and anything the pipeline needs to build and tear down. Done when the plan shows only those changes.
+3. Lab code, with teardown steps written at the same time: temporary computer (nothing inbound), test disk, vault, group for disk copies, roles, failure email. Done when the first backup job succeeds and soft delete reads as off.
+4. Switch the vault logs on. Done when real log rows appear.
+5. Test from the Mac: overwrite, restore, compare; delete, restore, compare. Done when fingerprints match both times and the times are recorded.
+6. Force one backup failure. Done when the email arrives.
+7. Save screenshots and results in the repo.
+8. Teardown, only on Zeon's word. Done when the teardown check passes (or the vault is waiting out 14 days).
 
 **Done when:** all three network proofs are checked against real logs and the disk restore matches.

@@ -55,7 +55,7 @@ class vm,vault,copies,restored phase2
 - The person running the test grants their own file access by hand, on the one storage account only, and removes it before teardown.
 - Test files are uploaded by a script, run by hand with identity sign-in, which saves their fingerprints.
 - Finish phase 1, from build to recording, before starting phase 2.
-- Uploads are public with identity sign-in only. A private endpoint comes in phase 2.
+- Uploads are public with identity sign-in only. A private endpoint moved to the networking lab (26 December).
 - One log-based alert. The metric alert in the original brief is left out, based on Microsoft's documentation, and was not tested here.
 - The platform, not the lab, creates the log link.
 - The backup vault uses one location (phase 2).
@@ -67,4 +67,4 @@ The lock is off for this lab so teardown can finish. Anyone with delete rights c
 ## Still to close
 
 - Phase 1: testing that the alert fires on an empty result.
-- Phase 2: disk recovery steps, a group for disk copies, three disk backup roles, log permission, turning on the backup service, and teardown while deleted backups are held.
+- Phase 2: the design choices are made, see [the plan](../plan/backup-phase-2.md). Still to check at build: Azure accepts soft delete off, and what permission teardown needs.
