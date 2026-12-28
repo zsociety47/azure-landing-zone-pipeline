@@ -4,7 +4,7 @@ Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown w
 
 ## 26 and 27 December
 - [x] Cost: 8:00 AM Eastern email, 26 December
-- [ ] Cost: 8:00 AM Eastern email, 27 December
+- [x] Cost: 8:00 AM Eastern emails, 27 and 28 December (confirmed by Zeon)
 - [x] Backup: 8:00 AM email on 26 December shows 12 uploads (5 documents, 4 database exports, 3 application files)
 - [x] Backup: uploads-stopped alert fired on 26 December at 1:44 PM Eastern (email received)
 
