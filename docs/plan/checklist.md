@@ -1,6 +1,6 @@
 # Checklist: what is left
 
-Updated 26 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
+Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
 
 ## 26 and 27 December
 - [x] Cost: 8:00 AM Eastern email, 26 December
@@ -45,7 +45,7 @@ Updated 26 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Inventory platform change: queue and AI permissions, database admin identity, services switched on, verify scripts pass (26 December)
 - [x] Inventory: applied and verify script passed
 - [x] Inventory: proofs run, screenshots and results saved in docs/screenshots (inventory-01 to 09)
-- [ ] Inventory: teardown (resources removed, state check pending)
+- [x] Inventory: teardown (verify 5 of 5 on 28 December; Smart Detection removed by hand)
 - [ ] Inventory tracker: add it to the uptime monitor
 - [ ] Network (hub and spoke) and backup phase 2
 - [ ] Delete lock on the state group

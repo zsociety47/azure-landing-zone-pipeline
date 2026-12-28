@@ -1,6 +1,6 @@
 # Azure lab series: build order
 
-Status as of 26 December 2026.
+Status as of 28 December 2026.
 
 **Scenario:** a regional health system buys a group of outpatient clinics and moves them into Azure without exposing patient records or losing control of the bill. No real patient data. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
@@ -58,14 +58,14 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** the page is broken on purpose, both alerts arrive, there is a measured detection time, and stopping the checks raises its own alert.
 
 ## Step 5. Inventory tracker
-**Status:** proven 26 December. Resources removed, state check pending. Code lives in `infra/labs/inventory`. Details: `docs/plan/inventory.md`.
+**Status:** proven 26 December, torn down, teardown verified 28 December. Code lives in `infra/labs/inventory`. Details: `docs/plan/inventory.md`.
 
 - [x] Second platform change: queue and AI permissions, and switching on those Azure services (26 December)
 - [x] Small web app: see stock, add a product, record a sale, log a shipment, set a minimum level
 - [x] Azure SQL (Structured Query Language) Database, Service Bus queue, stock function
 - [x] A sale counts only once; alert on a failed sale
 - [x] Daily AI (artificial intelligence) restock email, checked against 30 days of made-up sales
-- [ ] Teardown verify: resources removed, state check pending. Smart Detection was removed by hand. Automatic Smart Detection cleanup is not proven.
+- [x] Teardown verify passed 5 of 5 on 28 December (run 52336271696). Smart Detection was removed by hand on 26 December; automatic cleanup of it is not proven.
 
 **Done when:** a sale lowers stock once even if sent twice, a failed sale raises an alert, and the restock email matches the data.
 

@@ -1,6 +1,6 @@
 # Inventory tracker plan
 
-Status: proven 26 December. Resources removed, state check pending. The lab was built, verified, and the proof screenshots were saved. Destroy then failed while purging the Azure AI (artificial intelligence) account. The live lab resources are gone. `rg-inventory-zeon01` holds the four identities. Smart Detection was removed by hand. The pipeline teardown verify has not passed yet.
+Status: proven 26 December and torn down. The first destroy run failed while purging the Azure AI (artificial intelligence) account, which was then purged by hand. `rg-inventory-zeon01` holds the four identities. Teardown verify passed 5 of 5 on 28 December (run 52336271696). Smart Detection was removed by hand on 26 December; automatic cleanup of it is not proven.
 
 ## Claim
 
@@ -75,6 +75,7 @@ Every apply also gets a verify script.
 - Logic App: [inventory-08-logic-run.png](../screenshots/inventory-08-logic-run.png). `logic-inventory` run at 3:46:04 PM succeeded. The run was not opened.
 - Verify: [inventory-09-verify.txt](../screenshots/inventory-09-verify.txt). 25 of 25 checks passed.
 - Teardown, 26 December: resources removed, state check pending. Destroy run failed on the AI account purge. The four identities remain. Smart Detection was removed by hand. Automatic Smart Detection cleanup is not proven. The Mac verify passed checks 01, 02, 03 and 05. Check 04 failed because this login cannot read the state blob, so the blob is not proven missing. The uptime monitor step was not done.
+- Teardown check, 28 December: a destroy run with nothing left to delete (0 added, 0 changed, 0 destroyed) passed verify checks 01 to 05 as the pipeline identity.
 
 ## Order
 
