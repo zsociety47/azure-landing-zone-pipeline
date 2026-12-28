@@ -19,7 +19,7 @@ GitHub Actions signs in with OpenID Connect (OIDC), so no Azure password is stor
 | --- | --- | --- |
 | Platform | Built; no delete lock on the state group yet | Inventory platform change applied; checks passed |
 | Lab vending | Cost, backup, uptime and inventory groups and identities exist | 41 lab checks passed |
-| Cost dashboard | Running; service screenshot to redo | 26 to 28 December emails arrived; portal December totals by resource group matched a Cost Management query on 28 December |
+| Cost dashboard | Running; proofs saved, teardown left | 26 to 28 December emails arrived; portal December totals by resource group matched a Cost Management query on 28 December |
 | Backup, phase 1 | Running; uploads-stopped alert fired 26 December | Daily email arrived; restore tests passed |
 | Uptime monitor | Proven and torn down | Alerts fired; teardown 7 of 7 after one manual delete |
 | Inventory tracker | Proven and torn down | Teardown verify 5 of 5 on 28 December; Smart Detection was removed by hand |
@@ -40,7 +40,7 @@ All in [docs/screenshots](../screenshots):
 Every commit, merge, apply, Azure change and teardown waits for approval.
 
 1. Inventory teardown: done 28 December. A fix for the AI account purge is still needed before the next build.
-2. Cost: redo the service screenshot, then teardown.
+2. Cost: teardown.
 3. Backup: remove the access role, switch off the log link, teardown.
 4. Network (hub and spoke) and backup phase 2.
 5. Delete lock on the state group, by hand, after two test-lab builds and teardowns.
