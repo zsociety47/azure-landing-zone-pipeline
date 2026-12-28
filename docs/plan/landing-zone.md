@@ -22,7 +22,7 @@ GitHub Actions signs in with OpenID Connect (OIDC), so no Azure password is stor
 | Cost dashboard | Running; 27 December email left | 26 December email arrived; email totals matched a Cost Management query on 25 December (portal screen not compared by eye) |
 | Backup, phase 1 | Running; uploads-stopped alert fired 26 December | Daily email arrived; restore tests passed |
 | Uptime monitor | Proven and torn down | Alerts fired; teardown 7 of 7 after one manual delete |
-| Inventory tracker | Resources removed, state check pending | Four identities remain; Smart Detection was removed by hand; pipeline verify has not run |
+| Inventory tracker | Proven and torn down | Teardown verify 5 of 5 on 28 December; Smart Detection was removed by hand |
 | Network and backup phase 2 | Designed on paper: [network](network.md), [backup phase 2](backup-phase-2.md) | No resources built |
 
 ## Proof saved in this repository
@@ -39,7 +39,7 @@ All in [docs/screenshots](../screenshots):
 
 Every commit, merge, apply, Azure change and teardown waits for approval.
 
-1. Inventory teardown state check. The four identities remain. Smart Detection was removed by hand.
+1. Inventory teardown: done 28 December. A fix for the AI account purge is still needed before the next build.
 2. Cost: 27 December 8:00 AM Eastern email, dashboard picture, teardown.
 3. Backup: remove the access role, switch off the log link, teardown.
 4. Network (hub and spoke) and backup phase 2.
