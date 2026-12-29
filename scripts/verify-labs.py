@@ -24,6 +24,7 @@ TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 APP_SETTINGS_ROLE = f"Lab App Settings Read ({SUFFIX})"
 PLATFORM_LINKS_ROLE = f"Lab Platform Links ({SUFFIX})"
+NETWORK_TEARDOWN_ROLE = f"Lab Network Teardown ({SUFFIX})"
 KEEP_GROUPS = {PLATFORM_RG, STATE_RG, LAB_STATE_RG, STATIC_WEB_RG}
 LABS_FILE = pathlib.Path(__file__).resolve().parent.parent / "infra/environments/labs/labs.auto.tfvars.json"
 COST_UP_NAMES = (
@@ -254,13 +255,16 @@ def main():
             if teardown_id and a["principalId"] == teardown_id
             and a["scope"].lower() in {group_id.lower(), container_id.lower()}
         )
+        network_teardown = spec.get("network_teardown") is True
         teardown_want = [(TEARDOWN_ROLE, "lab group"), ("Storage Blob Data Contributor", "lab container")]
         if callback:
             teardown_want.append((CALLBACK_ROLE, "lab group"))
         if app_settings:
             teardown_want.append((APP_SETTINGS_ROLE, "lab group"))
+        if network_teardown:
+            teardown_want.append((NETWORK_TEARDOWN_ROLE, "lab group"))
         teardown_label = f"id-teardown holds Lab Teardown on {group_name} and Blob Data Contributor on {container}"
-        extra_teardown_roles = [role for flag, role in ((callback, CALLBACK_ROLE), (app_settings, APP_SETTINGS_ROLE)) if flag]
+        extra_teardown_roles = [role for flag, role in ((callback, CALLBACK_ROLE), (app_settings, APP_SETTINGS_ROLE), (network_teardown, NETWORK_TEARDOWN_ROLE)) if flag]
         if extra_teardown_roles:
             teardown_label = (
                 f"id-teardown holds Lab Teardown and {', '.join(extra_teardown_roles)} "

@@ -31,3 +31,8 @@ data "azurerm_role_definition" "platform_links" {
   name  = var.platform_links_role_name
   scope = data.azurerm_subscription.current.id
 }
+
+data "azurerm_role_definition" "network_teardown" {
+  name  = var.network_teardown_role_name
+  scope = data.azurerm_subscription.current.id
+}

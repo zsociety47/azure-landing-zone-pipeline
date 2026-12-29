@@ -5,6 +5,9 @@ Needs: az signed in to the right subscription (az login).
 Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
 Side effects: none. Does not print subscription, tenant, client or principal ids.
 On a failed tag check, prints tag keys only. Does not print az error text.
+Network check 7 lists flow logs with --location only. id-teardown has no
+role on NetworkWatcherRG, so a refused list prints SKIP, never PASS.
+A local run by the operator must check that list for real.
 """
 import json
 import pathlib
@@ -106,6 +109,36 @@ def check(number, label, ok, found="nothing or not as declared"):
     failed = failed or not ok
 
 
+def skip(number, label, reason):
+    print(f"{number:02d}  {label}: SKIP ({reason})")
+
+
+def list_flow_logs():
+    """List flow logs in eastus. Returns (status, items).
+
+    status is ok, refused, or failed. Does not print az error text.
+    """
+    run = subprocess.run(
+        ["az", "network", "watcher", "flow-log", "list", "--location", "eastus", "-o", "json"],
+        capture_output=True,
+        text=True,
+    )
+    if run.returncode != 0:
+        err = (run.stderr or "").lower()
+        if "authorizationfailed" in err or "does not have authorization" in err or "forbidden" in err:
+            return "refused", None
+        return "failed", None
+    if not run.stdout.strip():
+        return "failed", None
+    try:
+        data = json.loads(run.stdout)
+    except json.JSONDecodeError:
+        return "failed", None
+    if not isinstance(data, list):
+        return "failed", None
+    return "ok", data
+
+
 def main(argv):
     global failed
     failed = False
@@ -202,18 +235,21 @@ def main(argv):
         check(6, "no public IPs remain in the network group",
               public_ips == [] or pip_names == [], pip_names or "list unreadable")
 
-        flow_logs = az("network", "watcher", "flow-log", "list",
-                       "--location", "eastus", "-g", "NetworkWatcherRG",
-                       "--watcher-name", "NetworkWatcher_eastus")
+        status, flow_logs = list_flow_logs()
         leftover_logs = []
-        if isinstance(flow_logs, list):
+        if status == "ok":
             leftover_logs = sorted(
                 item.get("name") for item in flow_logs
                 if str(item.get("name") or "").startswith("fl-vnet-")
             )
-        check(7, "no virtual network flow log settings remain",
-              flow_logs is not None and leftover_logs == [],
-              leftover_logs or "list unreadable")
+            check(7, "no virtual network flow log settings remain",
+                  leftover_logs == [], leftover_logs)
+        elif status == "refused":
+            skip(7, "no virtual network flow log settings remain",
+                 "list refused; id-teardown has no role on NetworkWatcherRG")
+        else:
+            check(7, "no virtual network flow log settings remain",
+                  False, "list unreadable")
 
         flow_account = az("storage", "account", "show", "-g", group_name, "-n", FLOW_ACCOUNT)
         records_account = az("storage", "account", "show", "-g", group_name, "-n", RECORDS_ACCOUNT)

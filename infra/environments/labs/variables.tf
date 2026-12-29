@@ -72,6 +72,12 @@ variable "platform_links_role_name" {
   default     = "Lab Platform Links (zeon01)"
 }
 
+variable "network_teardown_role_name" {
+  description = "Custom network teardown role name, including the owner suffix."
+  type        = string
+  default     = "Lab Network Teardown (zeon01)"
+}
+
 variable "github_repository" {
   description = "This repository, as owner/name. Used in each lab identity's federated credential."
   type        = string
@@ -101,6 +107,7 @@ variable "labs" {
     app_settings_read   = optional(bool, false)
     platform_links      = optional(bool, false)
     sql_admin           = optional(bool, false)
+    network_teardown    = optional(bool, false)
   }))
   default = {}
 }

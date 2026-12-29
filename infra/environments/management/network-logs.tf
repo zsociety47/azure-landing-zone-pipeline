@@ -43,11 +43,13 @@ resource "azurerm_monitor_diagnostic_setting" "firewall" {
   log_analytics_workspace_id     = azurerm_log_analytics_workspace.platform.id
   log_analytics_destination_type = "Dedicated"
 
+  # These categories fill the AZFW tables the proofs query. The older
+  # AzureFirewall names fill only AzureDiagnostics.
   enabled_log {
-    category = "AzureFirewallNetworkRule"
+    category = "AZFWNetworkRule"
   }
 
   enabled_log {
-    category = "AzureFirewallApplicationRule"
+    category = "AZFWApplicationRule"
   }
 }

@@ -72,6 +72,10 @@ resource "azurerm_firewall_policy_rule_collection_group" "hub" {
     }
   }
 
+  # Network rules run before application rules. This AzureCloud allow
+  # lets Run Command return results, and it also lets any Azure-hosted
+  # site through without the site filter. A company would not allow the
+  # whole AzureCloud tag, or would put the site filter first.
   network_rule_collection {
     name     = "allow-run-command"
     priority = 400

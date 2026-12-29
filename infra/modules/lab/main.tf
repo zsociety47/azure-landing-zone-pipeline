@@ -172,6 +172,19 @@ resource "azurerm_role_assignment" "teardown_group" {
   description                      = "Lab Teardown role on this lab group only."
 }
 
+# Only a lab that sets the flag gets this one-action role. Destroy
+# detaches network security groups and route tables by writing the subnet.
+resource "azurerm_role_assignment" "teardown_network" {
+  count = var.network_teardown ? 1 : 0
+
+  scope                            = azurerm_resource_group.lab.id
+  role_definition_id               = var.network_teardown_role_definition_id
+  principal_id                     = var.teardown_principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets teardown detach subnet associations in this lab group."
+}
+
 # Decision 15: only a lab that sets the flag gets this one-action role.
 resource "azurerm_role_assignment" "plan_callback_url" {
   count = var.callback_url_access ? 1 : 0

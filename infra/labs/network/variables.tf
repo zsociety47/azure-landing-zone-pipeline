@@ -1,6 +1,8 @@
 # Names match the other roots. firewall_enabled stays false until a
 # proof session. Azure Firewall cannot be stopped, so off means the
-# firewall resource is not created.
+# firewall resource is not created. The lab workflow passes this as
+# an on/off choice. A company would change the firewall in a pull
+# request, not with a workflow input.
 
 variable "owner" {
   description = "Owner tag. This proof uses zeon."

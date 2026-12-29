@@ -31,4 +31,6 @@ module "lab" {
   platform_links                       = each.value.platform_links
   platform_links_role_definition_id    = data.azurerm_role_definition.platform_links.role_definition_resource_id
   sql_admin                            = each.value.sql_admin
+  network_teardown                     = each.value.network_teardown
+  network_teardown_role_definition_id  = data.azurerm_role_definition.network_teardown.role_definition_resource_id
 }

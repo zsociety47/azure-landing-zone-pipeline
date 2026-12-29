@@ -8,6 +8,9 @@ Does not print private or public addresses, account ids, or keys.
 Side effects: Run Command sends test traffic from vm-records, only while
 the firewall is on. No Azure setting is changed.
 A company would use Bastion with session recording in place of Run Command.
+The AzureCloud network allow runs before application rules, so an
+Azure-hosted site bypasses the site filter. A company would not allow
+the whole AzureCloud tag, or would put the site filter first.
 """
 import datetime
 import ipaddress

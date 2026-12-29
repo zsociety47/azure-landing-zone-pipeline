@@ -56,6 +56,7 @@ variables {
   callback_url_role_definition_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
   app_settings_read_role_definition_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000005"
   platform_links_role_definition_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000004"
+  network_teardown_role_definition_id  = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000006"
 }
 
 run "plans_one_lab" {
@@ -146,6 +147,11 @@ run "plans_one_lab" {
       length(azurerm_role_assignment.workload_platform_connection) == 0
     )
     error_message = "The platform links role must stay off unless platform_links is true."
+  }
+
+  assert {
+    condition     = length(azurerm_role_assignment.teardown_network) == 0
+    error_message = "The network teardown role must stay off unless network_teardown is true."
   }
 
   assert {
@@ -364,6 +370,23 @@ run "assigns_platform_links_when_flag_true" {
       azurerm_role_assignment.workload_platform_connection[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-platform-zeon01/providers/Microsoft.Web/connections/outlook-platform-zeon01"
     )
     error_message = "id-workload must get the platform links role on the Outlook connection when the flag is true."
+  }
+}
+
+run "assigns_network_teardown_when_flag_true" {
+  command = plan
+
+  variables {
+    network_teardown = true
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.teardown_network) == 1 &&
+      azurerm_role_assignment.teardown_network[0].role_definition_id == var.network_teardown_role_definition_id &&
+      azurerm_role_assignment.teardown_group.role_definition_id == var.teardown_role_definition_id
+    )
+    error_message = "id-teardown must get the network teardown role on the lab group, and keep the Lab Teardown role."
   }
 }
 

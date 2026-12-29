@@ -8,7 +8,7 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 
 ## Kept as good practice (not compromises)
 - GitHub signs in with OpenID Connect; no stored Azure password (built)
-- Storage accounts use identity sign-in with shared keys off (built)
+- Storage accounts use identity sign-in with shared keys off, except flow log storage `stflowzeon01`, which keeps shared keys on so Network Watcher can write (designed)
 - An apply stops if its plan differs from the approved one (built)
 - The pipeline does not permanently purge AI accounts (decided, not built)
 
@@ -16,6 +16,8 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 | Choice | A company would | Status |
 | --- | --- | --- |
 | Basic firewall, on only for proof sessions | Standard or Premium, always on | Designed |
+| Firewall on or off is a lab workflow input, default off | Change the firewall in a reviewed pull request, not with a workflow input | Designed |
+| Network allow to `AzureCloud` on TCP 443, so Run Command can return | Do not allow the whole `AzureCloud` tag, or put the site filter first. Network rules run before application rules, so an Azure-hosted site bypasses the site filter | Designed |
 | Run Command through the firewall, no Bastion, no NAT gateway | Bastion with session recording | Designed |
 | Flow logs to storage only | Add traffic analytics and alerts | Designed |
 | Flow log storage `stflowzeon01` keeps shared keys on. Logs only | Shared keys off, and a managed identity | Designed |

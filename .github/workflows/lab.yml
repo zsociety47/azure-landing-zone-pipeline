@@ -17,6 +17,13 @@ on:
           - plan
           - apply
         default: plan
+      firewall:
+        description: Firewall on or off. Used only when lab is network. A company would change this in a pull request.
+        type: choice
+        options:
+          - off
+          - on
+        default: off
 
 permissions:
   contents: read
@@ -72,6 +79,22 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Firewall choice
+        env:
+          LAB: ${{ inputs.lab }}
+          FIREWALL: ${{ inputs.firewall }}
+        run: |
+          set -euo pipefail
+          if [ "$LAB" != "network" ] && [ "$FIREWALL" = "on" ]; then
+            echo "Firewall on is only for the network lab."
+            exit 1
+          fi
+          if [ "$LAB" = "network" ]; then
+            echo "Firewall: ${FIREWALL}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Firewall: not used for ${LAB}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   plan:
     name: plan
     needs: check
@@ -90,6 +113,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+
+      - name: Firewall variable
+        env:
+          LAB: ${{ inputs.lab }}
+          FIREWALL: ${{ inputs.firewall }}
+        run: |
+          set -euo pipefail
+          # Only the network root declares firewall_enabled. Other labs would reject TF_VAR.
+          if [ "$LAB" = "network" ]; then
+            if [ "$FIREWALL" = "on" ]; then
+              echo "TF_VAR_firewall_enabled=true" >> "$GITHUB_ENV"
+            else
+              echo "TF_VAR_firewall_enabled=false" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -149,6 +187,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+
+      - name: Firewall variable
+        env:
+          LAB: ${{ inputs.lab }}
+          FIREWALL: ${{ inputs.firewall }}
+        run: |
+          set -euo pipefail
+          # Same value as the plan job, so the apply re-plan matches.
+          if [ "$LAB" = "network" ]; then
+            if [ "$FIREWALL" = "on" ]; then
+              echo "TF_VAR_firewall_enabled=true" >> "$GITHUB_ENV"
+            else
+              echo "TF_VAR_firewall_enabled=false" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -276,6 +329,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+
+      - name: Firewall variable
+        env:
+          LAB: ${{ inputs.lab }}
+          FIREWALL: ${{ inputs.firewall }}
+        run: |
+          set -euo pipefail
+          # Same value as plan and apply, so the post-apply plan matches.
+          if [ "$LAB" = "network" ]; then
+            if [ "$FIREWALL" = "on" ]; then
+              echo "TF_VAR_firewall_enabled=true" >> "$GITHUB_ENV"
+            else
+              echo "TF_VAR_firewall_enabled=false" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1

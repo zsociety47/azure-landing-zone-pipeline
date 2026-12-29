@@ -45,7 +45,7 @@ class fw,log platform
 | Hub | One place for shared security | Build |
 | Two spokes | A break-in in reporting does not reach patient records | Build |
 | Peering | Wings connect to the hub, never to each other | Build |
-| Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only |
+| Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only. On or off is a lab workflow input. A company would change the firewall in a pull request. The `AzureCloud` allow runs before application rules, so an Azure-hosted site bypasses the site filter. A company would not allow the whole `AzureCloud` tag, or would put the site filter first |
 | Forced routes | Nobody walks around the firewall | Build |
 | Network security groups | Explicit rules deny inbound traffic from the other wing. The store subnet allows only the records machines. Outbound Transmission Control Protocol (TCP) 443 is allowed so the firewall can block and log | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |

@@ -20,6 +20,8 @@ LABS = json.loads((ROOT / "infra/environments/labs/labs.auto.tfvars.json").read_
 VERIFY = (ROOT / "scripts/verify-network.py").read_text()
 PROOFS = (ROOT / "scripts/verify-network-proofs.py").read_text()
 TEARDOWN = (ROOT / "scripts/verify-teardown.py").read_text()
+LAB_WORKFLOW = (ROOT / ".github/workflows/lab.yml").read_text()
+PLATFORM_ROLES = (ROOT / "infra/environments/platform/labs_identity.tf").read_text()
 
 
 def block(text, kind, name):
@@ -115,11 +117,28 @@ class NetworkLabTest(unittest.TestCase):
         self.assertIn('variable "network_firewall_logs_enabled"', MANAGEMENT_VARIABLES)
         self.assertIn("default     = false", MANAGEMENT_VARIABLES)
         self.assertIn('log_analytics_destination_type = "Dedicated"', MANAGEMENT_LOGS)
+        self.assertIn('category = "AZFWNetworkRule"', MANAGEMENT_LOGS)
+        self.assertIn('category = "AZFWApplicationRule"', MANAGEMENT_LOGS)
+        self.assertNotIn("AzureFirewallNetworkRule", MANAGEMENT_LOGS)
+        self.assertNotIn("AzureFirewallApplicationRule", MANAGEMENT_LOGS)
         self.assertIn("for_each = local.network_flow_targets", MANAGEMENT_LOGS)
         self.assertIn("var.network_flow_logs_enabled ?", MANAGEMENT_LOGS)
 
     def test_labs_list_includes_network(self):
         self.assertEqual(LABS["labs"]["network"]["expires_on"], "2027-01-31")
+        self.assertTrue(LABS["labs"]["network"]["network_teardown"])
+        self.assertIn('name        = "Lab Network Teardown (${var.name_suffix})"', PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/virtualNetworks/subnets/write", PLATFORM_ROLES)
+        self.assertNotIn("networkSecurityGroups/join", PLATFORM_ROLES)
+        self.assertNotIn("routeTables/join", PLATFORM_ROLES)
+
+    def test_lab_workflow_passes_firewall_only_for_network(self):
+        self.assertIn("firewall:", LAB_WORKFLOW)
+        self.assertIn("default: off", LAB_WORKFLOW)
+        self.assertEqual(LAB_WORKFLOW.count("TF_VAR_firewall_enabled=true"), 3)
+        self.assertEqual(LAB_WORKFLOW.count("TF_VAR_firewall_enabled=false"), 3)
+        self.assertIn('if [ "$LAB" = "network" ]; then', LAB_WORKFLOW)
+        self.assertIn("Firewall: ${FIREWALL}", LAB_WORKFLOW)
 
     def test_verify_scripts_cover_firewall_on_and_off(self):
         self.assertIn("FIREWALL_ENABLED", VERIFY)
@@ -131,6 +150,9 @@ class NetworkLabTest(unittest.TestCase):
         self.assertNotIn("NTANetAnalytics", PROOFS)
         self.assertIn('if lab == "network":', TEARDOWN)
         self.assertIn("fl-vnet-", TEARDOWN)
+        self.assertIn('"--location", "eastus"', TEARDOWN)
+        self.assertNotIn("--watcher-name", TEARDOWN)
+        self.assertIn("SKIP", TEARDOWN)
 
 
 if __name__ == "__main__":
