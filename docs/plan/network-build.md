@@ -21,14 +21,14 @@ Shared address space: `10.80.0.0/16`.
 | Hub | Virtual network | `vnet-hub` | `10.80.0.0/24` |
 | Hub | Firewall subnet | `AzureFirewallSubnet` | `10.80.0.0/26`. Name is required by Azure. `default_outbound_access_enabled = false` |
 | Hub | Firewall management subnet | `AzureFirewallManagementSubnet` | `10.80.0.64/26`. Required for Basic. `default_outbound_access_enabled = false` |
-| Hub | Firewall policy | `afwp-hub` | Basic tier, same region |
+| Hub | Firewall policy | `afwp-hub` | Basic tier, same region. No DNS proxy, because Basic does not offer one |
 | Hub | Firewall | `afw-hub` | Basic. Created only while a proof session is on |
 | Hub | Firewall public Internet Protocol (IP) address | `pip-afw-hub` | Standard, static |
 | Hub | Firewall management public IP address | `pip-afw-mgmt-hub` | Standard, static. Required for Basic |
 | Records wing | Virtual network | `vnet-records` | `10.80.1.0/24` |
 | Records wing | Workload subnet | `snet-records` | `10.80.1.0/26`. `default_outbound_access_enabled = false` |
 | Records wing | Private endpoint subnet | `snet-records-store` | `10.80.1.64/26`. `default_outbound_access_enabled = false` |
-| Records wing | Network security group | `nsg-records` | Deny by default. Outbound rules in section 3 |
+| Records wing | Network security group | `nsg-records` | Explicit inbound deny from the reporting wing. Outbound rules in section 3 |
 | Records wing | Route table | `rt-records` | See section 3 |
 | Records wing | Network card, machine | `nic-records`, `vm-records` | No public IP. `Standard_B2als_v2` |
 | Records wing | File store | `strecordszeon01` | Public network access off. Shared keys off |
@@ -36,7 +36,7 @@ Shared address space: `10.80.0.0/16`.
 | Records wing | Private Domain Name System (DNS) zone | `privatelink.blob.core.windows.net` | Linked to `vnet-records` and `vnet-hub` |
 | Reporting wing | Virtual network | `vnet-reporting` | `10.80.2.0/24` |
 | Reporting wing | Workload subnet | `snet-reporting` | `10.80.2.0/26`. `default_outbound_access_enabled = false` |
-| Reporting wing | Network security group | `nsg-reporting` | Deny by default. Outbound rules in section 3 |
+| Reporting wing | Network security group | `nsg-reporting` | Explicit inbound deny from the records wing. Outbound rules in section 3 |
 | Reporting wing | Route table | `rt-reporting` | See section 3 |
 | Reporting wing | Network card, machine | `nic-reporting`, `vm-reporting` | No public IP. `Standard_B2als_v2` |
 | Flow logs | Storage account | `stflowzeon01` | Standard, East US, logs only. Shared keys on, so Network Watcher can write. No managed identity |
@@ -89,12 +89,14 @@ A variable `firewall_enabled` (yes or no) in the network lab root.
 4. Network security groups on `snet-records` and `snet-reporting`:
    - Outbound allow TCP 443 to Internet
    - Outbound allow TCP 443 to the other wing's address range
-   - Inbound: no allow from the internet or the other wing. Default deny stays
-5. Network security group on `snet-records-store`:
+   - Inbound: an explicit rule denies all traffic from the other wing's `/24`. No inbound allow from the internet or the other wing
+5. Network security group `nsg-records-store` on `snet-records-store`:
    - Inbound allow TCP 443 from `snet-records`
-   - Default deny
+   - Below that allow, an explicit rule denies all inbound traffic from the `VirtualNetwork` service tag
 6. Extra outbound on `nsg-records` only:
-   - Outbound allow TCP 443 from `snet-records` to `snet-records-store`, so proof 3 can read the file store through the private endpoint
+   - Outbound allow TCP 443 from `snet-records` to `snet-records-store`, so proof 3 can reach the file store through the private endpoint
+
+The explicit inbound deny rules are needed because Azure's built-in `AllowVNetInBound` rule admits every range in the `VirtualNetwork` tag, and the spoke route puts the other wing's range in that tag. The built-in deny alone would not stop that traffic.
 
 The outbound opening on the machine subnets relies on the firewall. The network security group lets the packet leave. The route table sends it to the firewall. The firewall is what blocks and logs. With the firewall off there is no outbound path: default outbound access is off, and the route tables hold no user-defined route.
 
@@ -105,7 +107,7 @@ Proof 1, records cannot reach reporting, TCP 443:
 2. `nsg-records` outbound allows TCP 443 to `10.80.2.0/24`, so the packet leaves the subnet.
 3. `rt-records` sends `10.80.2.0/24` to the firewall private address.
 4. The firewall network rule denies the other wing's `/24`. The packet stops here and is written to `AZFWNetworkRule`.
-5. `nsg-reporting` inbound default deny is a second lock. The packet never arrives there, because the firewall already dropped it.
+5. The explicit inbound deny on `nsg-reporting` for `10.80.1.0/24` is a second lock. The packet never arrives there, because the firewall already dropped it.
 
 Proof 2, unapproved website, TCP 443:
 1. `vm-records` requests `https://example.com` and `https://www.microsoft.com`.
@@ -114,8 +116,8 @@ Proof 2, unapproved website, TCP 443:
 4. The firewall application rule allows `www.microsoft.com` and denies `example.com`. The deny is written to `AZFWApplicationRule`.
 
 Proof 3, records store:
-1. From the Mac, a request to the public blob address of `strecordszeon01` is refused, because public network access is off. That path does not use the machine network security groups.
-2. From `vm-records`, a read through the private endpoint uses TCP 443 to `snet-records-store`. `nsg-records` outbound allows that. The store subnet inbound allows TCP 443 from `snet-records`. Same-wing traffic stays in `vnet-records` and does not need the firewall.
+1. `strecordszeon01` has public network access off, and a request from the Mac to its public blob address is refused. That path does not use the machine network security groups.
+2. From `vm-records`, the store name resolves inside `snet-records-store` and a TCP 443 connection to the private endpoint opens. The machine reaches the store privately. It reads no files, because it has no identity. `nsg-records` outbound allows that. The store subnet inbound allows TCP 443 from `snet-records`. Same-wing traffic stays in `vnet-records` and does not need the firewall.
 
 Run Command needs outbound 443 to Azure. If that path is blocked, the script may run and still return no result. Source: [Run Command for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command). The guest agent talks to `168.63.129.16` on TCP 80 and 32526. That address is not subject to network security groups or user-defined routes, so those packets do not go through the firewall. Source: [Azure IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16).
 
@@ -148,22 +150,22 @@ Follow VERIFY-STANDARD: read only, numbered PASS or FAIL, no public address or s
 | Script | When | What it checks |
 |---|---|---|
 | `scripts/verify-labs.py` | After the labs-root apply | `rg-network-zeon01`, the identities, and Lab Teardown on that group |
-| `scripts/verify-network.py` | After each network apply, firewall on or off | Names, address ranges, peerings, no public IP, `default_outbound_access_enabled` false, file store public access off, `stflowzeon01` shared keys on, machine network security groups allow outbound TCP 443 to Internet and the other wing, inbound denies stay, firewall present or absent to match `firewall_enabled`, route tables match section 3. Does not call Run Command |
+| `scripts/verify-network.py` | After each network apply, firewall on or off | Names, address ranges, peerings, no public IP, `default_outbound_access_enabled` false, file store public access off, `stflowzeon01` shared keys on, machine network security groups allow outbound TCP 443 to Internet and the other wing, explicit inbound deny rules are in place, firewall present or absent to match `firewall_enabled`, route tables match section 3. Does not call Run Command |
 | `scripts/verify-network-proofs.py` | Only while the firewall is on | The three proofs below. If the firewall is off, every proof prints SKIP with that reason, not PASS |
 | `scripts/verify-all-network.sh` | When the lab is up | Labs check, network check, then proofs only if the firewall is on |
 | `scripts/verify-teardown.py` | After destroy | Extended for `network`: lab group leftovers, plus no flow logs and no `stflowzeon01` |
 
-Proofs. Run Command is used only while the firewall is on. A missing log row is not a pass.
+Proofs. Run Command is used only while the firewall is on. Each guest check prints labelled results, and the script reads only those labels. Empty output is FAIL. A missing log row is not a pass.
 
 1. **Records cannot reach reporting.** From `vm-records`, try TCP 443 to the private address of `vm-reporting`. The connection must fail. Then the firewall network rule log must show a deny or default-action row for that pair. Query:
 
 ```kusto
 AZFWNetworkRule
-| where TimeGenerated > ago(1h)
+| where TimeGenerated > datetime(<run-start>)
 | where SourceIp == "<records-private-ip>" and DestinationIp == "<reporting-private-ip>"
 | where DestinationPort == 443
 | where Action has "Deny" or ActionReason has "Default Action"
-| project TimeGenerated, SourceIp, DestinationIp, Action, ActionReason, Rule
+| project TimeGenerated
 ```
 
 The script reads the IPs inside the check and does not print them. Pass: the connection fails **and** at least one matching deny row exists. No row: FAIL. Table: [AZFWNetworkRule](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azfwnetworkrule). Do not query `NTANetAnalytics`; that table needs traffic analytics, which this build does not turn on.
@@ -172,17 +174,18 @@ The script reads the IPs inside the check and does not print them. Pass: the con
 
 ```kusto
 AZFWApplicationRule
-| where TimeGenerated > ago(1h)
+| where TimeGenerated > datetime(<run-start>)
+| where SourceIp == "<records-private-ip>"
 | where Fqdn has "example.com"
 | where Action has "Deny" or ActionReason has "Default Action"
-| project TimeGenerated, Fqdn, Action, ActionReason, SourceIp
+| project TimeGenerated
 ```
 
-Pass: `example.com` fails **and** at least one matching deny row exists. No row: FAIL. Table: [AZFWApplicationRule](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azfwapplicationrule).
+The guest prints `MS=<status>` and `EX=<status>`, with the curl exit code beside each. Pass: `www.microsoft.com` succeeds, `example.com` is cut off or refused, **and** at least one matching deny row exists. A failed name lookup does not count as blocked. No row: FAIL. Table: [AZFWApplicationRule](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azfwapplicationrule).
 
-3. **The records store cannot be reached from the internet.** From the Mac, request the public blob address of `strecordszeon01`. Pass: the request is refused. From `vm-records`, while the firewall is on, the same read through the private endpoint succeeds.
+3. **The records store cannot be reached from the internet.** Public half: the account must report `publicNetworkAccess` as `Disabled`, and a request from the Mac to the public blob address of `strecordszeon01` must be refused with status 403. A refusal alone proves nothing, because an anonymous request is refused even with public access on. Private half, while the firewall is on: from `vm-records`, the store name must resolve inside `10.80.1.64/26` and TCP 443 must connect. The machine reaches the store privately and reads no files, because it has no identity. The script does not print the address.
 
-If a table is empty because diagnostics are late, wait and query again. Still empty: FAIL, not PASS and not SKIP.
+Only rows generated after the run started count. If a table is empty because diagnostics are late, the script queries again for up to 10 minutes. Still empty: FAIL, not PASS and not SKIP.
 
 ## 6. Cost
 
@@ -231,7 +234,7 @@ These are decided. They are no longer open.
 4. `id-platform` creates and deletes the virtual network flow logs, through the management root.
 5. Allow `www.microsoft.com`. Deny `example.com`.
 6. Run Command goes through the firewall only, during proof sessions. No NAT gateway.
-7. Machine network security groups allow outbound TCP 443 to Internet and to the other wing, so the firewall can block and log. Inbound denies stay.
+7. Machine network security groups allow outbound TCP 443 to Internet and to the other wing, so the firewall can block and log. Explicit rules deny inbound traffic from the other wing.
 8. `stflowzeon01` keeps shared keys on. Logs only. No managed identity. No AzAPI.
 
 Network Watcher flow logs list the storage account keys and write with a shared access signature. Source: [Azure RBAC permissions for Network Watcher](https://learn.microsoft.com/en-us/azure/network-watcher/rbac-permissions). The first management apply checks that `NetworkWatcher_eastus` can write to `stflowzeon01`.

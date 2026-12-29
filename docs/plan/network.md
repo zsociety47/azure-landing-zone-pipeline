@@ -11,8 +11,8 @@ Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 - Hub and both wings in one resource group, `rg-network-zeon01` (28 December). A company would put the hub and each team in separate subscriptions
 - Address space `10.80.0.0/16` (28 December)
 - Test machines `Standard_B2als_v2` (28 December)
-- Network security groups that deny by default, no public addresses, run command instead of paid Bastion (10 December)
-- Machine network security groups allow outbound TCP 443 to Internet and the other wing, so the firewall blocks and logs. Inbound denies stay (28 December)
+- Network security groups with inbound deny rules, no public addresses, run command instead of paid Bastion (10 December)
+- Machine network security groups allow outbound Transmission Control Protocol (TCP) 443 to Internet and the other wing, so the firewall blocks and logs. An explicit rule denies inbound traffic from the other wing, because Azure's built-in rules would let it in. The store subnet allows the records machines and then denies the rest of the virtual network (28 December)
 - Run Command goes through the firewall only, during proof sessions. No NAT gateway (28 December)
 - Private endpoint for the file store (26 December)
 - Basic Azure Firewall, on only for proof sessions ($0.395 an hour list price, re-checked 28 December; platform budget $25 a month). A company would leave Standard or Premium on
@@ -22,7 +22,7 @@ Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 - No key vault and no paid Defender plan (28 December). Nothing here needs a stored secret. A company holding patient data would use a key vault with its own encryption keys, plus Defender
 - Proof: the records wing cannot reach the reporting wing
 - Proof: an unapproved website is blocked and logged
-- Proof: the records store cannot be reached from the internet
+- Proof: the records store has public access off and cannot be reached from the internet. The records machine reaches it privately and reads no files, because it has no identity
 
 Build plan: [network-build.md](network-build.md).
 

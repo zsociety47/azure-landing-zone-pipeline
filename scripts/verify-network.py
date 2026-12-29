@@ -15,6 +15,10 @@ SUFFIX = "zeon01"
 GROUP = f"rg-network-{SUFFIX}"
 RECORDS_STORE = f"strecords{SUFFIX}"
 FLOW_STORE = f"stflow{SUFFIX}"
+RECORDS_WING = "10.80.1.0/24"
+REPORTING_WING = "10.80.2.0/24"
+RECORDS_WORKLOAD = "10.80.1.0/26"
+RECORDS_STORE_SUBNET = "10.80.1.64/26"
 FIREWALL_ENABLED = os.environ.get("FIREWALL_ENABLED", "false").lower() == "true"
 
 failed = False
@@ -76,10 +80,43 @@ def inbound_allows(rules):
     ]
 
 
+def inbound_deny_priority(rules, source):
+    """Priority of an inbound rule that denies all traffic from source, or None."""
+    for rule in rules:
+        sources = [rule.get("sourceAddressPrefix")] + (rule.get("sourceAddressPrefixes") or [])
+        if (
+            rule.get("direction") == "Inbound"
+            and rule.get("access") == "Deny"
+            and source in sources
+            and rule.get("protocol") == "*"
+            and rule.get("destinationPortRange") == "*"
+            and rule.get("destinationAddressPrefix") == "*"
+            and isinstance(rule.get("priority"), int)
+        ):
+            return rule["priority"]
+    return None
+
+
+def store_inbound_ok(rules):
+    """Only the records allow, then a Deny for the rest of VirtualNetwork."""
+    deny = inbound_deny_priority(rules, "VirtualNetwork")
+    allows = [rule for rule in rules
+              if rule.get("direction") == "Inbound" and rule.get("access") == "Allow"]
+    if deny is None or len(allows) != 1:
+        return False
+    allow = allows[0]
+    return (
+        allow.get("sourceAddressPrefix") == RECORDS_WORKLOAD
+        and has_rule([allow], "Inbound", "Allow", RECORDS_STORE_SUBNET)
+        and isinstance(allow.get("priority"), int)
+        and allow["priority"] < deny
+    )
+
+
 def nic_has_public_ip(nic_name):
     nic = az("network", "nic", "show", "-g", GROUP, "-n", nic_name) or {}
     for config in nic.get("ipConfigurations") or []:
-        if config.get("publicIpAddress"):
+        if config.get("publicIPAddress") or config.get("publicIpAddress"):
             return True
     return False
 
@@ -168,6 +205,13 @@ def main():
               records_routes == [], records_routes)
         check(23, "rt-reporting holds no user-defined route",
               reporting_routes == [], reporting_routes)
+
+    check(24, "nsg-records denies all inbound traffic from the reporting wing",
+          inbound_deny_priority(records_rules, REPORTING_WING) is not None, "missing")
+    check(25, "nsg-reporting denies all inbound traffic from the records wing",
+          inbound_deny_priority(reporting_rules, RECORDS_WING) is not None, "missing")
+    check(26, "nsg-records-store allows records, then denies the rest of VirtualNetwork",
+          store_inbound_ok(nsg_rules("nsg-records-store")), "rules missing or out of order")
 
     return 1 if failed else 0
 

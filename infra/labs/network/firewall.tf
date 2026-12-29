@@ -22,6 +22,7 @@ resource "azurerm_public_ip" "firewall_management" {
   tags                = local.tags
 }
 
+# No dns block: the Basic tier has no DNS proxy and uses Azure DNS only.
 resource "azurerm_firewall_policy" "hub" {
   count               = local.firewall_count
   name                = "afwp-hub"
@@ -29,10 +30,6 @@ resource "azurerm_firewall_policy" "hub" {
   resource_group_name = data.azurerm_resource_group.lab.name
   sku                 = "Basic"
   tags                = local.tags
-
-  dns {
-    proxy_enabled = true
-  }
 }
 
 resource "azurerm_firewall_policy_rule_collection_group" "hub" {

@@ -11,7 +11,7 @@ flowchart TB
 subgraph R["Records wing"]
   r1["Records test machine and disk"]
   r2[("Records file store,<br/>reached by a private endpoint")]
-  r3["Network security group rules"]
+  r3["Network security group rules:<br/>explicit inbound deny from reporting"]
 end
 subgraph H["Front desk (hub)"]
   fw["Firewall: every exit is checked.<br/>Run Command uses this path"]
@@ -19,7 +19,7 @@ subgraph H["Front desk (hub)"]
 end
 subgraph S["Reporting wing"]
   s1["Reporting test machine,<br/>names removed from data"]
-  s2["Network security group rules"]
+  s2["Network security group rules:<br/>explicit inbound deny from records"]
 end
 R <-->|peering| H
 H <-->|peering| S
@@ -36,7 +36,7 @@ class fw,log platform
 
 - The records wing cannot reach the reporting wing.
 - An unapproved website is blocked and shows in the log.
-- The records store cannot be reached from the internet.
+- The records store has public access off and cannot be reached from the internet. The records machine reaches it privately and reads no files, because it has no identity.
 
 ## Choices
 
@@ -47,7 +47,7 @@ class fw,log platform
 | Peering | Wings connect to the hub, never to each other | Build |
 | Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only |
 | Forced routes | Nobody walks around the firewall | Build |
-| Network security groups | Inbound denies stay. Outbound TCP 443 is allowed so the firewall can block and log | Build |
+| Network security groups | Explicit rules deny inbound traffic from the other wing. The store subnet allows only the records machines. Outbound Transmission Control Protocol (TCP) 443 is allowed so the firewall can block and log | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |
 | No public addresses | Machines cannot be reached from the internet | Build |
 | Admin access | No shared password or open port | Run Command through the firewall, proof sessions only, no paid Bastion, no NAT gateway |

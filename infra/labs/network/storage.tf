@@ -1,6 +1,6 @@
-# Records store: public access off, shared keys off. Proof 3 reads it
-# through the private endpoint. Flow log store: shared keys on, logs
-# only. A company would turn shared keys off and give Network Watcher
+# Records store: public access off, shared keys off. In proof 3 the
+# machine reaches it through the private endpoint and reads no files.
+# Flow log store: shared keys on, logs only. A company would turn shared keys off and give Network Watcher
 # a managed identity. This proof keeps keys on so Network Watcher can
 # write. No managed identity. No AzAPI.
 

@@ -2,6 +2,7 @@
 """Text checks for the network lab Terraform. No Azure calls."""
 import json
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -19,6 +20,19 @@ LABS = json.loads((ROOT / "infra/environments/labs/labs.auto.tfvars.json").read_
 VERIFY = (ROOT / "scripts/verify-network.py").read_text()
 PROOFS = (ROOT / "scripts/verify-network-proofs.py").read_text()
 TEARDOWN = (ROOT / "scripts/verify-teardown.py").read_text()
+
+
+def block(text, kind, name):
+    match = re.search(rf'resource "{kind}" "{name}" \{{\n(.*?)\n\}}', text, re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def nsg_rules():
+    found = re.findall(r'resource "azurerm_network_security_rule" "(\w+)" \{\n(.*?)\n\}', NSG, re.DOTALL)
+    return {
+        name: {key: value.strip('"') for key, value in re.findall(r"^\s*(\w+)\s*=\s*(\S+)$", body, re.MULTILINE)}
+        for name, body in found
+    }
 
 
 class NetworkLabTest(unittest.TestCase):
@@ -51,7 +65,39 @@ class NetworkLabTest(unittest.TestCase):
         self.assertEqual(NSG.count("#trivy:ignore:AVD-AZU-0051"), 2)
         self.assertIn("local.reporting_prefix", NSG)
         self.assertIn("local.records_prefix", NSG)
-        self.assertNotIn('access                      = "Deny"', NSG)
+        outbound = [rule for rule in nsg_rules().values() if rule["direction"] == "Outbound"]
+        self.assertTrue(outbound)
+        self.assertEqual({rule["access"] for rule in outbound}, {"Allow"})
+
+    def test_basic_policy_has_no_dns_block(self):
+        policy = block(FIREWALL, "azurerm_firewall_policy", "hub")
+        self.assertRegex(policy, r'sku\s*=\s*"Basic"')
+        self.assertNotRegex(policy, r"(?m)^\s*dns\s*\{")
+        self.assertNotIn("proxy_enabled", FIREWALL)
+
+    def test_machine_groups_deny_inbound_from_other_wing(self):
+        rules = nsg_rules()
+        for name, group, source in (
+            ("records_inbound_deny_reporting", "records", "local.reporting_prefix"),
+            ("reporting_inbound_deny_records", "reporting", "local.records_prefix"),
+        ):
+            self.assertIn(name, rules)
+            self.assert_deny_all(rules[name], group, source)
+
+    def test_store_group_denies_vnet_below_records_allow(self):
+        rules = nsg_rules()
+        self.assertIn("store_inbound_deny_vnet", rules)
+        deny = rules["store_inbound_deny_vnet"]
+        self.assert_deny_all(deny, "records_store", "VirtualNetwork")
+        self.assertGreater(int(deny["priority"]), int(rules["store_inbound_records"]["priority"]))
+        self.assertLessEqual(int(deny["priority"]), 4096)
+
+    def assert_deny_all(self, rule, group, source):
+        self.assertEqual(rule["network_security_group_name"], f"azurerm_network_security_group.{group}.name")
+        self.assertEqual((rule["direction"], rule["access"]), ("Inbound", "Deny"))
+        self.assertEqual(rule["source_address_prefix"], source)
+        for key in ("protocol", "source_port_range", "destination_port_range", "destination_address_prefix"):
+            self.assertEqual(rule[key], "*")
 
     def test_records_store_closed_flow_store_keys_on(self):
         self.assertIn('public_network_access           = "Disabled"', STORAGE)
