@@ -80,6 +80,18 @@ variable "lab_storage_log_links" {
   }
 }
 
+variable "network_flow_logs_enabled" {
+  description = "Create the three virtual network flow logs. False until the network lab exists and Zeon turns the switch on."
+  type        = bool
+  default     = false
+}
+
+variable "network_firewall_logs_enabled" {
+  description = "Send Azure Firewall logs to the platform workspace. False until the firewall exists."
+  type        = bool
+  default     = false
+}
+
 variable "tag_policy_effect" {
   description = "Effect for the lab resource group tag rule. The other policies stay Audit."
   type        = string

@@ -278,5 +278,66 @@ class VerifyInventoryTeardownTest(unittest.TestCase):
         self.assertIn("05  stinventoryhostzeon01 is gone: PASS", output)
 
 
+def network_clean_az(*args):
+    if args[:2] == ("account", "show"):
+        return {"id": "example"}
+    if args[:2] == ("group", "show"):
+        return {
+            "name": "rg-network-zeon01",
+            "tags": {
+                "owner": "zeon",
+                "project": "azure-landing-zone-pipeline",
+                "expires-on": "2027-01-31",
+            },
+        }
+    if args[:2] == ("resource", "list"):
+        return [
+            {"name": "id-plan-network"},
+            {"name": "id-workload-network"},
+            {"name": "uami-network"},
+        ]
+    if args[:3] == ("storage", "container-rm", "show"):
+        return {"name": "lab-network"}
+    if args[:3] == ("storage", "blob", "show"):
+        return {"name": "landing-zone-network.tfstate"}
+    if args[:3] == ("network", "firewall", "show"):
+        return None
+    if args[:3] == ("network", "public-ip", "list"):
+        return []
+    if args[:4] == ("network", "watcher", "flow-log", "list"):
+        return []
+    if args[:3] == ("storage", "account", "show"):
+        return None
+    if args[:2] == ("vm", "list"):
+        return []
+    return {"name": "present"}
+
+
+class VerifyNetworkTeardownTest(unittest.TestCase):
+    def test_leftover_firewall_fails(self):
+        def fake_az(*args):
+            if args[:3] == ("network", "firewall", "show"):
+                return {"name": "afw-hub"}
+            return network_clean_az(*args)
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("05  afw-hub is gone: FAIL", output)
+
+    def test_clean_network_teardown_passes(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("05  afw-hub is gone: PASS", output)
+        self.assertIn("07  no virtual network flow log settings remain: PASS", output)
+        self.assertIn("08  stflowzeon01 is gone: PASS", output)
+        self.assertIn("10  no machines remain in the network group: PASS", output)
+
+
 if __name__ == "__main__":
     unittest.main()

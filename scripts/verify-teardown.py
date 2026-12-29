@@ -25,6 +25,8 @@ PAGE_ACCOUNT = f"stuptimepage{SUFFIX}"
 PAGE_SCOPE_SUFFIX = f"/storageaccounts/{PAGE_ACCOUNT}".lower()
 HOST_ACCOUNT = f"stuptimehost{SUFFIX}"
 INVENTORY_HOST = f"stinventoryhost{SUFFIX}"
+FLOW_ACCOUNT = f"stflow{SUFFIX}"
+RECORDS_ACCOUNT = f"strecords{SUFFIX}"
 
 failed = False
 
@@ -190,6 +192,38 @@ def main(argv):
     if lab == "inventory":
         host = az("storage", "account", "show", "-g", group_name, "-n", INVENTORY_HOST)
         check(5, f"{INVENTORY_HOST} is gone", host is None, "still present")
+
+    if lab == "network":
+        firewall = az("network", "firewall", "show", "-g", group_name, "-n", "afw-hub")
+        check(5, "afw-hub is gone", firewall is None, "still present")
+
+        public_ips = az("network", "public-ip", "list", "-g", group_name)
+        pip_names = sorted(item.get("name") for item in (public_ips or []) if item.get("name"))
+        check(6, "no public IPs remain in the network group",
+              public_ips == [] or pip_names == [], pip_names or "list unreadable")
+
+        flow_logs = az("network", "watcher", "flow-log", "list",
+                       "--location", "eastus", "-g", "NetworkWatcherRG",
+                       "--watcher-name", "NetworkWatcher_eastus")
+        leftover_logs = []
+        if isinstance(flow_logs, list):
+            leftover_logs = sorted(
+                item.get("name") for item in flow_logs
+                if str(item.get("name") or "").startswith("fl-vnet-")
+            )
+        check(7, "no virtual network flow log settings remain",
+              flow_logs is not None and leftover_logs == [],
+              leftover_logs or "list unreadable")
+
+        flow_account = az("storage", "account", "show", "-g", group_name, "-n", FLOW_ACCOUNT)
+        records_account = az("storage", "account", "show", "-g", group_name, "-n", RECORDS_ACCOUNT)
+        check(8, f"{FLOW_ACCOUNT} is gone", flow_account is None, "still present")
+        check(9, f"{RECORDS_ACCOUNT} is gone", records_account is None, "still present")
+
+        machines = az("vm", "list", "-g", group_name)
+        machine_names = sorted(item.get("name") for item in (machines or []) if item.get("name"))
+        check(10, "no machines remain in the network group",
+              machines == [] or machine_names == [], machine_names or "list unreadable")
 
     return 1 if failed else 0
 
