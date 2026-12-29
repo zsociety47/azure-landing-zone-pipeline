@@ -30,6 +30,7 @@ LOG_CATEGORIES = {
 }
 ALERT_OPERATIONS = (
     "Microsoft.Authorization/roleAssignments/write",
+    "Microsoft.Authorization/roleAssignments/delete",
     "Microsoft.Authorization/policyAssignments/write",
     "Microsoft.Authorization/policyAssignments/delete",
     "Microsoft.Authorization/locks/delete",
@@ -493,7 +494,7 @@ check(3, f"{ACTION_GROUP} has one email receiver and the owner and project tags"
 
 alerts = as_list(az("monitor", "activity-log", "alert", "list", "-g", PLATFORM_RG))
 alert_problem = alert_found(alerts)
-check(4, "activity log alerts watch roleAssignments/write, policyAssignments/write, policyAssignments/delete and locks/delete",
+check(4, "activity log alerts watch roleAssignments/write, roleAssignments/delete, policyAssignments/write, policyAssignments/delete and locks/delete",
       alert_problem == "", alert_problem)
 
 budgets = as_list(az("rest", "--method", "get", "--url", BUDGETS_URL))

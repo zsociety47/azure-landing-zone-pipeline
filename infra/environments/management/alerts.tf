@@ -1,10 +1,9 @@
-# Email action group and four activity-log alerts: role assignment
-# writes, policy assignment writes, policy assignment deletes, and
+# Email action group and five activity-log alerts: role assignment
+# writes and deletes, policy assignment writes and deletes, and
 # lock deletes. short_name allows 12 characters. agzeon01 is 8.
 # The address comes from alert_email.
-# Role assignment deletes are left out on purpose: every lab teardown
-# deletes role assignments, so that alert would email each time.
-# Revisit once lab teardown is automated.
+# Role assignment deletes were left out while teardown was by hand.
+# Teardown is automated, so the delete alert is in (28 December 2026).
 
 resource "azurerm_monitor_action_group" "platform" {
   name                = "ag-platform-${var.name_suffix}"
@@ -31,6 +30,27 @@ resource "azurerm_monitor_activity_log_alert" "role_assignments" {
   criteria {
     category       = "Administrative"
     operation_name = "Microsoft.Authorization/roleAssignments/write"
+    status         = "Succeeded"
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.platform.id
+  }
+
+  tags = local.tags
+}
+
+resource "azurerm_monitor_activity_log_alert" "role_assignment_deletes" {
+  name                = "alert-role-delete-${var.name_suffix}"
+  resource_group_name = data.azurerm_resource_group.platform.name
+  location            = "global"
+  scopes              = [data.azurerm_subscription.current.id]
+  description         = "A role assignment was deleted."
+  enabled             = true
+
+  criteria {
+    category       = "Administrative"
+    operation_name = "Microsoft.Authorization/roleAssignments/delete"
     status         = "Succeeded"
   }
 
