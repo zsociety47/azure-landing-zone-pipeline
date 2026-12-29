@@ -9,7 +9,7 @@ Made-up company and sample data only. Designed with HIPAA (Health Insurance Port
 ```mermaid
 flowchart TB
 subgraph R["Records wing"]
-  r1["Records test machine and disk"]
+  r1["Records test machine and disk<br/>Standard_D2as_v4"]
   r2[("Records file store,<br/>reached by a private endpoint")]
   r3["Network security group rules:<br/>explicit inbound deny from reporting"]
 end
@@ -18,7 +18,7 @@ subgraph H["Front desk (hub)"]
   log["Flow logs: who connected,<br/>allowed or blocked"]
 end
 subgraph S["Reporting wing"]
-  s1["Reporting test machine,<br/>names removed from data"]
+  s1["Reporting test machine,<br/>names removed from data<br/>Standard_D2as_v4"]
   s2["Network security group rules:<br/>explicit inbound deny from records"]
 end
 R <-->|peering| H
@@ -50,6 +50,7 @@ class fw,log platform
 | Network security groups | Explicit rules deny inbound traffic from the other wing. The store subnet allows only the records machines. Outbound Transmission Control Protocol (TCP) 443 is allowed so the firewall can block and log | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |
 | No public addresses | Machines cannot be reached from the internet | Build |
+| Test machine size | Enough cores to run the proof | `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0. A company would request quota and use the cheaper burstable size |
 | Admin access | No shared password or open port | Run Command through the firewall, proof sessions only, no paid Bastion, no NAT gateway |
 | Flow logs | Evidence of what connected | Build. Platform identity writes them. Storage keeps shared keys on. A company would add traffic analytics and turn keys off |
 | Key vault and own encryption keys | The clinic holds its keys | Skipped in this lab |

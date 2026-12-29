@@ -110,7 +110,13 @@ class NetworkLabTest(unittest.TestCase):
 
     def test_machines_have_no_public_ip(self):
         self.assertNotIn("public_ip_address_id", COMPUTE)
-        self.assertIn("Standard_B2als_v2", LOCALS)
+        self.assertIn("Standard_D2as_v4", LOCALS)
+        records = block(COMPUTE, "azurerm_linux_virtual_machine", "records")
+        reporting = block(COMPUTE, "azurerm_linux_virtual_machine", "reporting")
+        self.assertIn("azurerm_subnet_network_security_group_association.records", records)
+        self.assertIn("azurerm_subnet_route_table_association.records", records)
+        self.assertIn("azurerm_subnet_network_security_group_association.reporting", reporting)
+        self.assertIn("azurerm_subnet_route_table_association.reporting", reporting)
 
     def test_management_switches_default_off(self):
         self.assertIn('variable "network_flow_logs_enabled"', MANAGEMENT_VARIABLES)
