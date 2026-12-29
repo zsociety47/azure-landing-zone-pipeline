@@ -24,7 +24,7 @@ locals {
   reporting_prefix          = "10.80.2.0/24"
   reporting_workload_prefix = "10.80.2.0/26"
 
-  machine_size   = "Standard_B2als_v2"
+  machine_size   = "Standard_D2as_v4"
   admin_username = "azureuser"
   firewall_count = var.firewall_enabled ? 1 : 0
 }

@@ -30,7 +30,7 @@ Shared address space: `10.80.0.0/16`.
 | Records wing | Private endpoint subnet | `snet-records-store` | `10.80.1.64/26`. `default_outbound_access_enabled = false` |
 | Records wing | Network security group | `nsg-records` | Explicit inbound deny from the reporting wing. Outbound rules in section 3 |
 | Records wing | Route table | `rt-records` | See section 3 |
-| Records wing | Network card, machine | `nic-records`, `vm-records` | No public IP. `Standard_B2als_v2` |
+| Records wing | Network card, machine | `nic-records`, `vm-records` | No public IP. `Standard_D2as_v4` |
 | Records wing | File store | `strecordszeon01` | Public network access off. Shared keys off |
 | Records wing | Private endpoint | `pep-records-store` | Blob, on `snet-records-store` |
 | Records wing | Private Domain Name System (DNS) zone | `privatelink.blob.core.windows.net` | Linked to `vnet-records` and `vnet-hub` |
@@ -38,7 +38,7 @@ Shared address space: `10.80.0.0/16`.
 | Reporting wing | Workload subnet | `snet-reporting` | `10.80.2.0/26`. `default_outbound_access_enabled = false` |
 | Reporting wing | Network security group | `nsg-reporting` | Explicit inbound deny from the records wing. Outbound rules in section 3 |
 | Reporting wing | Route table | `rt-reporting` | See section 3 |
-| Reporting wing | Network card, machine | `nic-reporting`, `vm-reporting` | No public IP. `Standard_B2als_v2` |
+| Reporting wing | Network card, machine | `nic-reporting`, `vm-reporting` | No public IP. `Standard_D2as_v4` |
 | Flow logs | Storage account | `stflowzeon01` | Standard, East US, logs only. Shared keys on, so Network Watcher can write. No managed identity |
 | Outside the lab group | Network Watcher | `NetworkWatcher_eastus` | Already exists in `NetworkWatcherRG` |
 | Outside the lab group | Virtual network flow logs | one per virtual network | Live under Network Watcher. Created and deleted by `id-platform` |
@@ -189,26 +189,26 @@ Only rows generated after the run started count. If a table is empty because dia
 
 ## 6. Cost
 
-List prices checked 28 December 2026. East US retail Application Programming Interface (API) unless noted. Partial hours bill as a full hour.
+List prices checked 28 December 2026. Machine price re-checked 29 December 2026. East US retail Application Programming Interface (API) unless noted. Partial hours bill as a full hour.
 
 | Item | Price | Source |
 |---|---|---|
 | Azure Firewall Basic deployment | $0.395 per hour | [Azure Firewall pricing](https://azure.microsoft.com/en-us/pricing/details/azure-firewall/) and East US retail meter `Basic Deployment` |
 | Azure Firewall Basic data | $0.065 per GB | Same pages, meter `Basic Data Processed` |
 | Standard static public IPv4 | $0.005 per hour each | [IP addresses pricing](https://azure.microsoft.com/en-us/pricing/details/ip-addresses/) |
-| `Standard_B2als_v2` Linux | $0.0376 per hour | East US retail API, product Virtual Machines Basv2 Series |
+| `Standard_D2as_v4` Linux | $0.096 per hour | East US retail API, product Virtual Machines Dasv4 Series, checked 29 December 2026 |
 | Private endpoint | $0.01 per hour, plus $0.01 per GB processed | [Private Link pricing](https://azure.microsoft.com/en-us/pricing/details/private-link/) |
 | Virtual network flow logs | First 5 GB per month free, then $0.50 per GB | [Network Watcher pricing](https://azure.microsoft.com/en-us/pricing/details/network-watcher/) |
 | Flow log storage, Hot locally redundant | $0.0184 per GB per month | [Blob Storage pricing](https://azure.microsoft.com/en-us/pricing/details/storage/blobs/) |
 | Test machine disks | Not checked this pass | Recheck before the first apply |
 
-Firewall on, two public IPs, two `Standard_B2als_v2` machines, one private endpoint, ignoring disks and tiny data:
+Firewall on, two public IPs, two `Standard_D2as_v4` machines, one private endpoint, ignoring disks and tiny data:
 
-`$0.395 + $0.010 + $0.0752 + $0.01` = about **$0.49 per hour**.
+`$0.395 + $0.010 + $0.192 + $0.01` = about **$0.61 per hour**.
 
-A four-hour proof session is about **$2**, plus any firewall data above a few megabytes. The platform budget is $25 a month, so the firewall must not stay on overnight.
+A four-hour proof session is about **$2.50**, plus any firewall data above a few megabytes. The platform budget is $25 a month, so the firewall must not stay on overnight.
 
-Firewall off, machines still up: about **$0.09 per hour** for the two machines and the private endpoint, plus disks. Run Command is not used in that state.
+Firewall off, machines still up: about **$0.20 per hour** for the two machines and the private endpoint, plus disks. Run Command is not used in that state.
 
 ## 7. Build stages
 
@@ -230,7 +230,7 @@ These are decided. They are no longer open.
 
 1. Hub and both wings live in `rg-network-zeon01`.
 2. Address space is `10.80.0.0/16`.
-3. Test machines are `Standard_B2als_v2`.
+3. Test machines are `Standard_D2as_v4`. East US quota for `Standard_B2als_v2` is 0, so the size follows available quota (29 December). A company would request quota and use the cheaper burstable size.
 4. `id-platform` creates and deletes the virtual network flow logs, through the management root.
 5. Allow `www.microsoft.com`. Deny `example.com`.
 6. Run Command goes through the firewall only, during proof sessions. No NAT gateway.
@@ -251,6 +251,7 @@ Network Watcher flow logs list the storage account keys and write with a shared 
 | Firewall logs kept for the platform workspace limit | Longer retention that cannot silently drop audit logs |
 | Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well, and accept that the firewall never sees it |
 | Flow log storage `stflowzeon01` keeps shared keys on | Shared keys off, and a managed identity for Network Watcher |
+| Test machines `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0 | Request quota and use the cheaper burstable size |
 
 ## Read-only check, 28 December 2026
 
@@ -262,6 +263,8 @@ Printed values, no subscription or tenant ids. Role check repeated 28 December e
 - `id-labs`: Labs Vending on the subscription, Labs Vending State on the lab state account, Role Based Access Control Administrator on the subscription.
 
 Earlier the same day: Network Watcher present, zero virtual networks, zero firewalls, zero flow logs. `Standard_B2als_v2` listed in East US with no restrictions.
+
+Read-only check, 29 December 2026: East US `Standard_D2as_v4` listed with no restrictions. Family `standardDASv4Family` quota current 0, limit 10. Family `standardBasv2Family` quota current 0, limit 0. Linux retail price `$0.096` per hour.
 
 Policy check, 28 December evening, names and effects only: five subscription assignments. `audit-locations-zeon01` Audit. `audit-keyvault-public-zeon01` Audit. `audit-storage-public-zeon01` Audit. `audit-lab-tags-zeon01` Deny, and it applies to lab resource groups, not to storage keys. `SecurityCenterBuiltIn` (Microsoft cloud security benchmark) includes `Storage accounts should prevent shared key access` with default effect Audit. No assigned policy has effect Deny on shared key access.
 

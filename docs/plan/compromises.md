@@ -22,6 +22,7 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 | Flow logs to storage only | Add traffic analytics and alerts | Designed |
 | Flow log storage `stflowzeon01` keeps shared keys on. Logs only | Shared keys off, and a managed identity | Designed |
 | Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well | Designed |
+| Test machines `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0 | Request quota and use the cheaper burstable size | Designed |
 | One resource group for the hub and both wings | Connectivity subscription for the hub, and a subscription per team | Designed |
 | No key vault, no paid Defender plan (nothing needs a stored secret) | Vault with its own encryption keys, Defender plans | Designed; Defender paid plans off (built) |
 | Log store capped at 0.1 GB a day, 30 days. Logs past the cap are lost | A cap that cannot silently drop audit logs, multi-year retention | Built |

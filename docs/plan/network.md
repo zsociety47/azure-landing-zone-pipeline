@@ -10,7 +10,7 @@ Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 - Hub and two spokes, peering, forced routes (28 December; in the design since 10 December)
 - Hub and both wings in one resource group, `rg-network-zeon01` (28 December). A company would put the hub and each team in separate subscriptions
 - Address space `10.80.0.0/16` (28 December)
-- Test machines `Standard_B2als_v2` (28 December)
+- Test machines `Standard_D2as_v4` (29 December). East US quota for the cheaper burstable size is 0, so this size follows available quota. A company would request quota and use the cheaper burstable size
 - Network security groups with inbound deny rules, no public addresses, run command instead of paid Bastion (10 December)
 - Machine network security groups allow outbound Transmission Control Protocol (TCP) 443 to Internet and the other wing, so the firewall blocks and logs. An explicit rule denies inbound traffic from the other wing, because Azure's built-in rules would let it in. The store subnet allows the records machines and then denies the rest of the virtual network (28 December)
 - Run Command goes through the firewall only, during proof sessions. No NAT gateway (28 December)

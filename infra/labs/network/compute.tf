@@ -65,6 +65,13 @@ resource "azurerm_linux_virtual_machine" "records" {
     sku       = "22_04-lts"
     version   = "latest"
   }
+
+  # The first apply failed because this machine started while the subnet
+  # was still updating from the network security group and route table links.
+  depends_on = [
+    azurerm_subnet_network_security_group_association.records,
+    azurerm_subnet_route_table_association.records,
+  ]
 }
 
 resource "azurerm_linux_virtual_machine" "reporting" {
@@ -93,4 +100,9 @@ resource "azurerm_linux_virtual_machine" "reporting" {
     sku       = "22_04-lts"
     version   = "latest"
   }
+
+  depends_on = [
+    azurerm_subnet_network_security_group_association.reporting,
+    azurerm_subnet_route_table_association.reporting,
+  ]
 }
