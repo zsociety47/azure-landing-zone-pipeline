@@ -48,6 +48,7 @@ class NetworkLabTest(unittest.TestCase):
 
     def test_nsg_lets_proof_traffic_reach_the_firewall(self):
         self.assertIn('destination_address_prefix  = "Internet"', NSG)
+        self.assertEqual(NSG.count("#trivy:ignore:AVD-AZU-0051"), 2)
         self.assertIn("local.reporting_prefix", NSG)
         self.assertIn("local.records_prefix", NSG)
         self.assertNotIn('access                      = "Deny"', NSG)

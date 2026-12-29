@@ -23,6 +23,10 @@ resource "azurerm_network_security_group" "records_store" {
   tags                = local.tags
 }
 
+# Accepted: outbound TCP 443 to Internet so the packet can reach the
+# firewall. The firewall blocks and logs. A company would deny this on
+# the network security group as well.
+#trivy:ignore:AVD-AZU-0051
 resource "azurerm_network_security_rule" "records_outbound_internet" {
   name                        = "allow-outbound-443-internet"
   priority                    = 100
@@ -65,6 +69,8 @@ resource "azurerm_network_security_rule" "records_outbound_store" {
   network_security_group_name = azurerm_network_security_group.records.name
 }
 
+# Same outbound opening as nsg-records. The firewall is the deny.
+#trivy:ignore:AVD-AZU-0051
 resource "azurerm_network_security_rule" "reporting_outbound_internet" {
   name                        = "allow-outbound-443-internet"
   priority                    = 100
