@@ -105,6 +105,18 @@ variable "group_roles" {
   }
 }
 
+variable "network_teardown" {
+  description = "When true, give id-teardown the network teardown role on this lab group, so destroy can detach subnet associations."
+  type        = bool
+  default     = false
+}
+
+variable "network_teardown_role_definition_id" {
+  description = "Role definition id of the Lab Network Teardown custom role. Do not print it."
+  type        = string
+  sensitive   = true
+}
+
 variable "sql_admin" {
   description = "When true, create id-sqladmin-<name> with GitHub sign-in from lab-apply-<name> only. No Azure roles."
   type        = bool

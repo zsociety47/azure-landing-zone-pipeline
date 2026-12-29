@@ -16,5 +16,6 @@
 | Backup phase two, disk recovery | [diagrams/backup-phase-2.md](diagrams/backup-phase-2.md) |
 | Backup in everyday words | [diagrams/backup-recovery.md](diagrams/backup-recovery.md) |
 | Network, hub and spoke (design) | [diagrams/network-hub-spoke.md](diagrams/network-hub-spoke.md) |
+| Network build plan | [plan/network-build.md](plan/network-build.md) |
 
 Design decisions are in [DESIGN.md](DESIGN.md).

@@ -4,22 +4,22 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status:** draft design, nothing built. A front security desk (the hub) and separate locked wings (the spokes). The records wing and the reporting wing never talk to each other directly. An acquired clinic would be added as another wing.
+**Status:** draft design, nothing built. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other directly. An acquired clinic would be added as another wing. Run Command reaches the test machines only through the firewall, during proof sessions.
 
 ```mermaid
 flowchart TB
 subgraph R["Records wing"]
   r1["Records test machine and disk"]
   r2[("Records file store,<br/>reached by a private endpoint")]
-  r3["Network security group rules"]
+  r3["Network security group rules:<br/>explicit inbound deny from reporting"]
 end
 subgraph H["Front desk (hub)"]
-  fw["Firewall: every exit is checked"]
+  fw["Firewall: every exit is checked.<br/>Run Command uses this path"]
   log["Flow logs: who connected,<br/>allowed or blocked"]
 end
 subgraph S["Reporting wing"]
   s1["Reporting test machine,<br/>names removed from data"]
-  s2["Network security group rules"]
+  s2["Network security group rules:<br/>explicit inbound deny from records"]
 end
 R <-->|peering| H
 H <-->|peering| S
@@ -36,7 +36,7 @@ class fw,log platform
 
 - The records wing cannot reach the reporting wing.
 - An unapproved website is blocked and shows in the log.
-- The records store cannot be reached from the internet.
+- The records store has public access off and cannot be reached from the internet. The records machine reaches it privately and reads no files, because it has no identity.
 
 ## Choices
 
@@ -45,18 +45,20 @@ class fw,log platform
 | Hub | One place for shared security | Build |
 | Two spokes | A break-in in reporting does not reach patient records | Build |
 | Peering | Wings connect to the hub, never to each other | Build |
-| Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only |
+| Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only. On or off is a lab workflow input. A company would change the firewall in a pull request. The `AzureCloud` allow runs before application rules, so an Azure-hosted site bypasses the site filter. A company would not allow the whole `AzureCloud` tag, or would put the site filter first |
 | Forced routes | Nobody walks around the firewall | Build |
-| Network security groups | Only needed traffic gets in | Build |
+| Network security groups | Explicit rules deny inbound traffic from the other wing. The store subnet allows only the records machines. Outbound Transmission Control Protocol (TCP) 443 is allowed so the firewall can block and log | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |
 | No public addresses | Machines cannot be reached from the internet | Build |
-| Admin access | No shared password or open port | Run command, no paid Bastion |
-| Flow logs | Evidence of what connected | Build |
+| Admin access | No shared password or open port | Run Command through the firewall, proof sessions only, no paid Bastion, no NAT gateway |
+| Flow logs | Evidence of what connected | Build. Platform identity writes them. Storage keeps shared keys on. A company would add traffic analytics and turn keys off |
 | Key vault and own encryption keys | The clinic holds its keys | Skipped in this lab |
 | Defender and compliance report | Watches for threats | Paid plan skipped |
 
-Firewall list price noted 24 December 2026 (not re-checked): $0.395 an hour Basic, $1.25 Standard. The platform budget is $25 a month.
+Firewall list price re-checked 28 December 2026: $0.395 an hour Basic, $1.25 Standard. The platform budget is $25 a month. One resource group holds the hub and both wings. A company would use a connectivity subscription and a subscription per team.
 
 ## What the law asks
 
 HIPAA asks for access control, records of activity, protection from alteration and protection in transit. It does not name hub and spoke, so this is described as designed with HIPAA safeguards in mind.
+
+Solo lab choices shown here (cost or teardown), and what a company would do instead: [compromises](../plan/compromises.md).

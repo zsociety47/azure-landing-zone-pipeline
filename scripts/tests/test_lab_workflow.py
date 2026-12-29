@@ -119,6 +119,13 @@ class LabWorkflowTest(unittest.TestCase):
         replan_at = LAB.index("\n  replan:\n")
         self.assertLess(apply_at, replan_at)
 
+    def test_firewall_choice_defaults_off_and_is_shown(self):
+        self.assertIn("firewall:", LAB)
+        self.assertIn("default: off", LAB)
+        self.assertIn("Firewall: ${FIREWALL}", LAB)
+        self.assertEqual(LAB.count("name: Firewall variable"), 3)
+        self.assertNotIn("TF_VAR_firewall_enabled", TEARDOWN)
+
 
 
 if __name__ == "__main__":

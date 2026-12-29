@@ -1,8 +1,8 @@
 # id-labs applies the labs root (decisions 51 and 54). It signs in only
 # from the labs-apply environment, which waits for approval. Applied by
 # hand with this root. Its grant condition is the id-platform list plus
-# the callback URL role, the platform links role, and the app settings
-# read role.
+# the callback URL role, the platform links role, the app settings
+# read role, and the network teardown role.
 
 resource "azurerm_user_assigned_identity" "labs" {
   name                = "id-labs"
@@ -137,6 +137,24 @@ resource "azurerm_role_definition" "platform_links" {
     actions = [
       "Microsoft.Insights/actionGroups/read",
       "Microsoft.Web/connections/join/action",
+    ]
+  }
+
+  assignable_scopes = [data.azurerm_subscription.current.id]
+}
+
+# One action: update a subnet, which is how a network security group or
+# route table is detached. Destroy needs it. Assigned on the network lab
+# group only, and only when that lab sets network_teardown. Lab Teardown
+# stays read and delete. Join actions are added only if a real destroy asks.
+resource "azurerm_role_definition" "network_teardown" {
+  name        = "Lab Network Teardown (${var.name_suffix})"
+  scope       = data.azurerm_subscription.current.id
+  description = "Detach network security groups and route tables from subnets. Assigned on the network lab resource group only."
+
+  permissions {
+    actions = [
+      "Microsoft.Network/virtualNetworks/subnets/write",
     ]
   }
 

@@ -55,8 +55,8 @@ class VerifyTeardownTest(unittest.TestCase):
         self.assertNotIn("secret-project-value", output)
 
     def test_az_errors_stay_out_of_the_log(self):
-        self.assertNotIn("run.stderr", SOURCE)
         self.assertNotIn("print(run.stderr", SOURCE)
+        self.assertNotIn("print(err", SOURCE)
 
     def test_leftover_daily_logic_app_fails_check_2(self):
         def fake_az(*args):
@@ -276,6 +276,101 @@ class VerifyInventoryTeardownTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("02  rg-inventory-zeon01 contains exactly the four vended identities, with no Logic App, alert, or workbook left: PASS", output)
         self.assertIn("05  stinventoryhostzeon01 is gone: PASS", output)
+
+
+def network_clean_az(*args):
+    if args[:2] == ("account", "show"):
+        return {"id": "example"}
+    if args[:2] == ("group", "show"):
+        return {
+            "name": "rg-network-zeon01",
+            "tags": {
+                "owner": "zeon",
+                "project": "azure-landing-zone-pipeline",
+                "expires-on": "2027-01-31",
+            },
+        }
+    if args[:2] == ("resource", "list"):
+        return [
+            {"name": "id-plan-network"},
+            {"name": "id-workload-network"},
+            {"name": "uami-network"},
+        ]
+    if args[:3] == ("storage", "container-rm", "show"):
+        return {"name": "lab-network"}
+    if args[:3] == ("storage", "blob", "show"):
+        return {"name": "landing-zone-network.tfstate"}
+    if args[:3] == ("network", "firewall", "show"):
+        return None
+    if args[:3] == ("network", "public-ip", "list"):
+        return []
+    if args[:3] == ("storage", "account", "show"):
+        return None
+    if args[:2] == ("vm", "list"):
+        return []
+    return {"name": "present"}
+
+
+class VerifyNetworkTeardownTest(unittest.TestCase):
+    def test_flow_log_list_uses_location_only(self):
+        self.assertIn('["az", "network", "watcher", "flow-log", "list", "--location", "eastus", "-o", "json"]', SOURCE)
+        self.assertNotIn("--watcher-name", SOURCE)
+
+    def test_list_flow_logs_refused_when_az_denies(self):
+        denied = mock.Mock(returncode=1, stdout="", stderr="AuthorizationFailed: denied")
+        with mock.patch.object(mod.subprocess, "run", return_value=denied):
+            self.assertEqual(mod.list_flow_logs(), ("refused", None))
+
+    def test_leftover_firewall_fails(self):
+        def fake_az(*args):
+            if args[:3] == ("network", "firewall", "show"):
+                return {"name": "afw-hub"}
+            return network_clean_az(*args)
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch.object(
+            mod, "list_flow_logs", return_value=("ok", [])
+        ), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("05  afw-hub is gone: FAIL", output)
+
+    def test_clean_network_teardown_passes(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
+            mod, "list_flow_logs", return_value=("ok", [])
+        ), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("05  afw-hub is gone: PASS", output)
+        self.assertIn("07  no virtual network flow log settings remain: PASS", output)
+        self.assertIn("08  stflowzeon01 is gone: PASS", output)
+        self.assertIn("10  no machines remain in the network group: PASS", output)
+
+    def test_leftover_flow_log_fails(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
+            mod, "list_flow_logs", return_value=("ok", [{"name": "fl-vnet-hub"}])
+        ), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("07  no virtual network flow log settings remain: FAIL", output)
+        self.assertIn("fl-vnet-hub", output)
+
+    def test_refused_flow_log_list_skips(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
+            mod, "list_flow_logs", return_value=("refused", None)
+        ), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("07  no virtual network flow log settings remain: SKIP", output)
+        self.assertIn("list refused", output)
+        self.assertNotIn("07  no virtual network flow log settings remain: PASS", output)
 
 
 if __name__ == "__main__":

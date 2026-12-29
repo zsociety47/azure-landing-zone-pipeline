@@ -5,6 +5,9 @@ Needs: az signed in to the right subscription (az login).
 Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
 Side effects: none. Does not print subscription, tenant, client or principal ids.
 On a failed tag check, prints tag keys only. Does not print az error text.
+Network check 7 lists flow logs with --location only. id-teardown has no
+role on NetworkWatcherRG, so a refused list prints SKIP, never PASS.
+A local run by the operator must check that list for real.
 """
 import json
 import pathlib
@@ -25,6 +28,8 @@ PAGE_ACCOUNT = f"stuptimepage{SUFFIX}"
 PAGE_SCOPE_SUFFIX = f"/storageaccounts/{PAGE_ACCOUNT}".lower()
 HOST_ACCOUNT = f"stuptimehost{SUFFIX}"
 INVENTORY_HOST = f"stinventoryhost{SUFFIX}"
+FLOW_ACCOUNT = f"stflow{SUFFIX}"
+RECORDS_ACCOUNT = f"strecords{SUFFIX}"
 
 failed = False
 
@@ -102,6 +107,36 @@ def check(number, label, ok, found="nothing or not as declared"):
     global failed
     print(f"{number:02d}  {label}: " + ("PASS" if ok else f"FAIL (found {found})"))
     failed = failed or not ok
+
+
+def skip(number, label, reason):
+    print(f"{number:02d}  {label}: SKIP ({reason})")
+
+
+def list_flow_logs():
+    """List flow logs in eastus. Returns (status, items).
+
+    status is ok, refused, or failed. Does not print az error text.
+    """
+    run = subprocess.run(
+        ["az", "network", "watcher", "flow-log", "list", "--location", "eastus", "-o", "json"],
+        capture_output=True,
+        text=True,
+    )
+    if run.returncode != 0:
+        err = (run.stderr or "").lower()
+        if "authorizationfailed" in err or "does not have authorization" in err or "forbidden" in err:
+            return "refused", None
+        return "failed", None
+    if not run.stdout.strip():
+        return "failed", None
+    try:
+        data = json.loads(run.stdout)
+    except json.JSONDecodeError:
+        return "failed", None
+    if not isinstance(data, list):
+        return "failed", None
+    return "ok", data
 
 
 def main(argv):
@@ -190,6 +225,41 @@ def main(argv):
     if lab == "inventory":
         host = az("storage", "account", "show", "-g", group_name, "-n", INVENTORY_HOST)
         check(5, f"{INVENTORY_HOST} is gone", host is None, "still present")
+
+    if lab == "network":
+        firewall = az("network", "firewall", "show", "-g", group_name, "-n", "afw-hub")
+        check(5, "afw-hub is gone", firewall is None, "still present")
+
+        public_ips = az("network", "public-ip", "list", "-g", group_name)
+        pip_names = sorted(item.get("name") for item in (public_ips or []) if item.get("name"))
+        check(6, "no public IPs remain in the network group",
+              public_ips == [] or pip_names == [], pip_names or "list unreadable")
+
+        status, flow_logs = list_flow_logs()
+        leftover_logs = []
+        if status == "ok":
+            leftover_logs = sorted(
+                item.get("name") for item in flow_logs
+                if str(item.get("name") or "").startswith("fl-vnet-")
+            )
+            check(7, "no virtual network flow log settings remain",
+                  leftover_logs == [], leftover_logs)
+        elif status == "refused":
+            skip(7, "no virtual network flow log settings remain",
+                 "list refused; id-teardown has no role on NetworkWatcherRG")
+        else:
+            check(7, "no virtual network flow log settings remain",
+                  False, "list unreadable")
+
+        flow_account = az("storage", "account", "show", "-g", group_name, "-n", FLOW_ACCOUNT)
+        records_account = az("storage", "account", "show", "-g", group_name, "-n", RECORDS_ACCOUNT)
+        check(8, f"{FLOW_ACCOUNT} is gone", flow_account is None, "still present")
+        check(9, f"{RECORDS_ACCOUNT} is gone", records_account is None, "still present")
+
+        machines = az("vm", "list", "-g", group_name)
+        machine_names = sorted(item.get("name") for item in (machines or []) if item.get("name"))
+        check(10, "no machines remain in the network group",
+              machines == [] or machine_names == [], machine_names or "list unreadable")
 
     return 1 if failed else 0
 
