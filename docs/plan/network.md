@@ -12,10 +12,12 @@ Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 - Address space `10.80.0.0/16` (28 December)
 - Test machines `Standard_B2als_v2` (28 December)
 - Network security groups that deny by default, no public addresses, run command instead of paid Bastion (10 December)
+- Machine network security groups allow outbound TCP 443 to Internet and the other wing, so the firewall blocks and logs. Inbound denies stay (28 December)
 - Run Command goes through the firewall only, during proof sessions. No NAT gateway (28 December)
 - Private endpoint for the file store (26 December)
 - Basic Azure Firewall, on only for proof sessions ($0.395 an hour list price, re-checked 28 December; platform budget $25 a month). A company would leave Standard or Premium on
 - Flow logs saved to a storage account (28 December). The platform identity creates and deletes them. A company would add traffic analytics with alerts
+- Flow log storage `stflowzeon01` keeps shared keys on. Logs only. A company would keep keys off and use a managed identity (28 December)
 - Allow `www.microsoft.com`, deny `example.com` (28 December)
 - No key vault and no paid Defender plan (28 December). Nothing here needs a stored secret. A company holding patient data would use a key vault with its own encryption keys, plus Defender
 - Proof: the records wing cannot reach the reporting wing

@@ -47,11 +47,11 @@ class fw,log platform
 | Peering | Wings connect to the hub, never to each other | Build |
 | Firewall and rules | Stops records going somewhere unapproved | Basic tier, proof sessions only |
 | Forced routes | Nobody walks around the firewall | Build |
-| Network security groups | Only needed traffic gets in | Build |
+| Network security groups | Inbound denies stay. Outbound TCP 443 is allowed so the firewall can block and log | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |
 | No public addresses | Machines cannot be reached from the internet | Build |
 | Admin access | No shared password or open port | Run Command through the firewall, proof sessions only, no paid Bastion, no NAT gateway |
-| Flow logs | Evidence of what connected | Build. Platform identity writes them. A company would add traffic analytics |
+| Flow logs | Evidence of what connected | Build. Platform identity writes them. Storage keeps shared keys on. A company would add traffic analytics and turn keys off |
 | Key vault and own encryption keys | The clinic holds its keys | Skipped in this lab |
 | Defender and compliance report | Watches for threats | Paid plan skipped |
 

@@ -18,7 +18,6 @@ Shared address space: `10.80.0.0/16`.
 | Lab group | Plan identity | `id-plan-network` | Read the group and the state container |
 | Lab group | Apply identity | `id-workload-network` | Contributor on the group only |
 | Lab group | Runtime identity | `uami-network` | No GitHub sign-in |
-| Lab group | Flow log identity | `id-flowlogs-network` | User-assigned. Storage Blob Data Contributor on `stflowzeon01` only |
 | Hub | Virtual network | `vnet-hub` | `10.80.0.0/24` |
 | Hub | Firewall subnet | `AzureFirewallSubnet` | `10.80.0.0/26`. Name is required by Azure. `default_outbound_access_enabled = false` |
 | Hub | Firewall management subnet | `AzureFirewallManagementSubnet` | `10.80.0.64/26`. Required for Basic. `default_outbound_access_enabled = false` |
@@ -40,7 +39,7 @@ Shared address space: `10.80.0.0/16`.
 | Reporting wing | Network security group | `nsg-reporting` | Deny by default. Outbound rules in section 3 |
 | Reporting wing | Route table | `rt-reporting` | See section 3 |
 | Reporting wing | Network card, machine | `nic-reporting`, `vm-reporting` | No public IP. `Standard_B2als_v2` |
-| Flow logs | Storage account | `stflowzeon01` | Standard, East US, shared keys off |
+| Flow logs | Storage account | `stflowzeon01` | Standard, East US, logs only. Shared keys on, so Network Watcher can write. No managed identity |
 | Outside the lab group | Network Watcher | `NetworkWatcher_eastus` | Already exists in `NetworkWatcherRG` |
 | Outside the lab group | Virtual network flow logs | one per virtual network | Live under Network Watcher. Created and deleted by `id-platform` |
 
@@ -54,7 +53,7 @@ No public IP on either test machine. No NAT (Network Address Translation) gatewa
 |---|---|---|
 | Lab group, identities, state container `lab-network`, group roles including Lab Teardown | Labs root, `infra/environments/labs` | `id-labs`, after a `labs-apply` approval |
 | GitHub environments `lab-plan-network` and `lab-apply-network` | GitHub, by hand | `scripts/new-lab-github.sh network`, once |
-| Hub, both wings, machines, file store, private endpoint, route tables, firewall switch, flow log storage and identity | New lab root, `infra/labs/network` | `id-workload-network`, after `lab-apply-network` |
+| Hub, both wings, machines, file store, private endpoint, route tables, firewall switch, flow log storage | New lab root, `infra/labs/network` | `id-workload-network`, after `lab-apply-network` |
 | Firewall logs linked to `log-platform-zeon01` | Management root, same switch pattern as the backup storage logs | `id-platform`, after `platform-apply`, once the firewall exists |
 | Virtual network flow logs | Management root | `id-platform`, after `platform-apply`. The lab apply identity cannot write `NetworkWatcherRG` |
 | Disk backup roles and vault | Backup phase two, later | Not this build |
@@ -87,12 +86,36 @@ A variable `firewall_enabled` (yes or no) in the network lab root.
    - Network rule: allow Transmission Control Protocol (TCP) 443 from the two machine subnets to the `AzureCloud` service tag, so Run Command can return results
    - Network rule: deny the other wing's `/24`
    - Default action remains deny
-4. Network security groups:
-   - Outbound allow TCP 443 to `AzureCloud`
-   - Outbound allow TCP 443 from `snet-records` to `snet-records-store`, so proof 3 can read the file store through the private endpoint
-   - Inbound allow TCP 443 on `snet-records-store` from `snet-records`
-   - Outbound deny the other wing
+4. Network security groups on `snet-records` and `snet-reporting`:
+   - Outbound allow TCP 443 to Internet
+   - Outbound allow TCP 443 to the other wing's address range
+   - Inbound: no allow from the internet or the other wing. Default deny stays
+5. Network security group on `snet-records-store`:
+   - Inbound allow TCP 443 from `snet-records`
    - Default deny
+6. Extra outbound on `nsg-records` only:
+   - Outbound allow TCP 443 from `snet-records` to `snet-records-store`, so proof 3 can read the file store through the private endpoint
+
+The outbound opening on the machine subnets relies on the firewall. The network security group lets the packet leave. The route table sends it to the firewall. The firewall is what blocks and logs. With the firewall off there is no outbound path: default outbound access is off, and the route tables hold no user-defined route.
+
+**How each proof reaches the log**
+
+Proof 1, records cannot reach reporting, TCP 443:
+1. `vm-records` sends TCP 443 to the private address of `vm-reporting`.
+2. `nsg-records` outbound allows TCP 443 to `10.80.2.0/24`, so the packet leaves the subnet.
+3. `rt-records` sends `10.80.2.0/24` to the firewall private address.
+4. The firewall network rule denies the other wing's `/24`. The packet stops here and is written to `AZFWNetworkRule`.
+5. `nsg-reporting` inbound default deny is a second lock. The packet never arrives there, because the firewall already dropped it.
+
+Proof 2, unapproved website, TCP 443:
+1. `vm-records` requests `https://example.com` and `https://www.microsoft.com`.
+2. `nsg-records` outbound allows TCP 443 to Internet, so each packet leaves the subnet.
+3. `rt-records` sends `0.0.0.0/0` to the firewall private address.
+4. The firewall application rule allows `www.microsoft.com` and denies `example.com`. The deny is written to `AZFWApplicationRule`.
+
+Proof 3, records store:
+1. From the Mac, a request to the public blob address of `strecordszeon01` is refused, because public network access is off. That path does not use the machine network security groups.
+2. From `vm-records`, a read through the private endpoint uses TCP 443 to `snet-records-store`. `nsg-records` outbound allows that. The store subnet inbound allows TCP 443 from `snet-records`. Same-wing traffic stays in `vnet-records` and does not need the firewall.
 
 Run Command needs outbound 443 to Azure. If that path is blocked, the script may run and still return no result. Source: [Run Command for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command). The guest agent talks to `168.63.129.16` on TCP 80 and 32526. That address is not subject to network security groups or user-defined routes, so those packets do not go through the firewall. Source: [Azure IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16).
 
@@ -101,7 +124,7 @@ Run Command needs outbound 443 to Azure. If that path is blocked, the script may
 1. Both spoke route tables keep the tables and their subnet links, and hold **no** user-defined route. They do not name the firewall.
 2. Then delete `afw-hub`, the policy, and the two public IPs.
 3. Apply and teardown both work in this state, because nothing points at a missing next hop.
-4. With the firewall off and default outbound access off, the machines have no path to Azure public addresses. No Run Command check runs while the firewall is off.
+4. With the firewall off, default outbound access off, and no user-defined route, the machines have no outbound path. The network security group outbound allow does not create a path by itself. No Run Command check runs while the firewall is off.
 
 The wing-to-wing proof and the unapproved-website proof run only while the firewall is on.
 
@@ -112,7 +135,7 @@ Partial hours bill as a full hour. A proof session should start and finish in as
 1. If the firewall is still on, apply the network lab with `firewall_enabled = false`. Confirm both route tables hold no user-defined route.
 2. Apply the management root with the flow log switch off. That apply signs in as `id-platform` after `platform-apply` and deletes the three virtual network flow log settings under `NetworkWatcher_eastus`. `lab-teardown` signs in as `id-teardown`, which cannot write `NetworkWatcherRG`, so it must not be the step that removes flow logs.
 3. Turn off the management-root link that sends firewall logs to the platform workspace, if that link was turned on.
-4. Run `lab-teardown` for `network`, destroy mode, as `id-teardown`. The labs-root apply in section 2 is what grants Lab Teardown on `rg-network-zeon01`. That destroy removes what the network lab root created, including `stflowzeon01` and `id-flowlogs-network`.
+4. Run `lab-teardown` for `network`, destroy mode, as `id-teardown`. The labs-root apply in section 2 is what grants Lab Teardown on `rg-network-zeon01`. That destroy removes what the network lab root created, including `stflowzeon01`.
 5. Run the teardown check. It must show: no `afw-hub`, no public IPs, no flow log settings, no `stflowzeon01`, no machines, and `rg-network-zeon01` left with only the lab identities.
 6. Leave `NetworkWatcher_eastus` in place. It existed before this build.
 
@@ -125,19 +148,20 @@ Follow VERIFY-STANDARD: read only, numbered PASS or FAIL, no public address or s
 | Script | When | What it checks |
 |---|---|---|
 | `scripts/verify-labs.py` | After the labs-root apply | `rg-network-zeon01`, the identities, and Lab Teardown on that group |
-| `scripts/verify-network.py` | After each network apply, firewall on or off | Names, address ranges, peerings, no public IP, `default_outbound_access_enabled` false, file store public access off, firewall present or absent to match `firewall_enabled`, route tables match section 3. Does not call Run Command |
+| `scripts/verify-network.py` | After each network apply, firewall on or off | Names, address ranges, peerings, no public IP, `default_outbound_access_enabled` false, file store public access off, `stflowzeon01` shared keys on, machine network security groups allow outbound TCP 443 to Internet and the other wing, inbound denies stay, firewall present or absent to match `firewall_enabled`, route tables match section 3. Does not call Run Command |
 | `scripts/verify-network-proofs.py` | Only while the firewall is on | The three proofs below. If the firewall is off, every proof prints SKIP with that reason, not PASS |
 | `scripts/verify-all-network.sh` | When the lab is up | Labs check, network check, then proofs only if the firewall is on |
 | `scripts/verify-teardown.py` | After destroy | Extended for `network`: lab group leftovers, plus no flow logs and no `stflowzeon01` |
 
 Proofs. Run Command is used only while the firewall is on. A missing log row is not a pass.
 
-1. **Records cannot reach reporting.** From `vm-records`, try the private address of `vm-reporting`. The connection must fail. Then the firewall network rule log must show a deny or default-action row for that pair. Query:
+1. **Records cannot reach reporting.** From `vm-records`, try TCP 443 to the private address of `vm-reporting`. The connection must fail. Then the firewall network rule log must show a deny or default-action row for that pair. Query:
 
 ```kusto
 AZFWNetworkRule
 | where TimeGenerated > ago(1h)
 | where SourceIp == "<records-private-ip>" and DestinationIp == "<reporting-private-ip>"
+| where DestinationPort == 443
 | where Action has "Deny" or ActionReason has "Default Action"
 | project TimeGenerated, SourceIp, DestinationIp, Action, ActionReason, Rule
 ```
@@ -190,7 +214,7 @@ Each stage stops for Zeon's yes. No apply, commit, or Azure change without that 
 1. Write the network lab code, the labs-list entry, the management-root flow log switch, and the verify scripts. Checks only. No apply.
 2. Apply the labs root so `rg-network-zeon01` exists and `id-teardown` gets Lab Teardown on that group. Run `scripts/new-lab-github.sh network`. Run `verify-labs.py`.
 3. Apply the network lab with `firewall_enabled = false`. Route tables hold no user-defined route. Run `verify-network.py`. Do not run proof scripts.
-4. Apply the management root with the flow log switch on, as `id-platform`. Confirm the three flow log settings appear under Network Watcher and that `stflowzeon01` receives files with shared keys off.
+4. Apply the management root with the flow log switch on, as `id-platform`. Confirm the three flow log settings appear under Network Watcher and that `stflowzeon01` receives files with shared keys on.
 5. Turn the firewall on. Link firewall logs. Run `verify-network.py` and `verify-network-proofs.py`. Save screenshots while it is up.
 6. Turn the firewall off the same day. Confirm the route tables hold no user-defined route. Run `verify-network.py` only.
 7. Teardown only when Zeon says so: management apply deletes the flow logs, then `lab-teardown` destroys the network lab, then the teardown check.
@@ -207,8 +231,10 @@ These are decided. They are no longer open.
 4. `id-platform` creates and deletes the virtual network flow logs, through the management root.
 5. Allow `www.microsoft.com`. Deny `example.com`.
 6. Run Command goes through the firewall only, during proof sessions. No NAT gateway.
+7. Machine network security groups allow outbound TCP 443 to Internet and to the other wing, so the firewall can block and log. Inbound denies stay.
+8. `stflowzeon01` keeps shared keys on. Logs only. No managed identity. No AzAPI.
 
-Flow log storage with shared keys off: Microsoft documents that virtual network flow logs can sign in to the storage account with a user-assigned managed identity that holds Storage Blob Data Contributor. Source: [Managed identity for virtual network flow logs](https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-managed-identity). That page does not use the words "shared keys off". The first management apply checks that `NetworkWatcher_eastus` can write to `stflowzeon01` with shared keys off.
+Network Watcher flow logs list the storage account keys and write with a shared access signature. Source: [Azure RBAC permissions for Network Watcher](https://learn.microsoft.com/en-us/azure/network-watcher/rbac-permissions). The first management apply checks that `NetworkWatcher_eastus` can write to `stflowzeon01`.
 
 ## 9. Compromises
 
@@ -220,6 +246,8 @@ Flow log storage with shared keys off: Microsoft documents that virtual network 
 | No key vault and no paid Defender plan | Vault with its own keys, paid Defender |
 | One resource group for hub and both wings | Hub in a connectivity subscription, each wing or team in its own subscription |
 | Firewall logs kept for the platform workspace limit | Longer retention that cannot silently drop audit logs |
+| Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well, and accept that the firewall never sees it |
+| Flow log storage `stflowzeon01` keeps shared keys on | Shared keys off, and a managed identity for Network Watcher |
 
 ## Read-only check, 28 December 2026
 
@@ -232,6 +260,8 @@ Printed values, no subscription or tenant ids. Role check repeated 28 December e
 
 Earlier the same day: Network Watcher present, zero virtual networks, zero firewalls, zero flow logs. `Standard_B2als_v2` listed in East US with no restrictions.
 
-Could not be checked: a live create of Azure Firewall Basic. Whether Network Watcher can write to a shared-keys-off account until the first apply. Disk prices.
+Policy check, 28 December evening, names and effects only: five subscription assignments. `audit-locations-zeon01` Audit. `audit-keyvault-public-zeon01` Audit. `audit-storage-public-zeon01` Audit. `audit-lab-tags-zeon01` Deny, and it applies to lab resource groups, not to storage keys. `SecurityCenterBuiltIn` (Microsoft cloud security benchmark) includes `Storage accounts should prevent shared key access` with default effect Audit. No assigned policy has effect Deny on shared key access.
+
+Could not be checked: a live create of Azure Firewall Basic. Whether Network Watcher can write to `stflowzeon01` until the first apply. Disk prices. Whether a later change of the Defender shared-key policy from Audit to Deny would block the account.
 
 Next: Claude reviews this revision. No code until Zeon's yes.
