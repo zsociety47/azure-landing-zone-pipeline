@@ -1,0 +1,237 @@
+# Network build plan: hub and two spokes
+
+28 December 2026. Plan only. Nothing in this file is built. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind. Made-up data only.
+
+Agreed design: [network.md](network.md). Picture: [hub and spoke](../diagrams/network-hub-spoke.md). Cost and solo choices: [compromises.md](compromises.md).
+
+Zeon's decisions from 28 December are in section 8. Sections 4, 5 and 7 follow those decisions.
+
+## 1. Resources, names, region, addresses
+
+Region for every resource: East US. Top-level names keep `zeon01`. Names inside the group stay short.
+
+Shared address space: `10.80.0.0/16`.
+
+| Place | Resource | Name | Address or size |
+|---|---|---|---|
+| Lab group | Resource group | `rg-network-zeon01` | East US. Tags: `owner`, `project`, `expires-on`. Holds the hub and both wings |
+| Lab group | Plan identity | `id-plan-network` | Read the group and the state container |
+| Lab group | Apply identity | `id-workload-network` | Contributor on the group only |
+| Lab group | Runtime identity | `uami-network` | No GitHub sign-in |
+| Lab group | Flow log identity | `id-flowlogs-network` | User-assigned. Storage Blob Data Contributor on `stflowzeon01` only |
+| Hub | Virtual network | `vnet-hub` | `10.80.0.0/24` |
+| Hub | Firewall subnet | `AzureFirewallSubnet` | `10.80.0.0/26`. Name is required by Azure. `default_outbound_access_enabled = false` |
+| Hub | Firewall management subnet | `AzureFirewallManagementSubnet` | `10.80.0.64/26`. Required for Basic. `default_outbound_access_enabled = false` |
+| Hub | Firewall policy | `afwp-hub` | Basic tier, same region |
+| Hub | Firewall | `afw-hub` | Basic. Created only while a proof session is on |
+| Hub | Firewall public Internet Protocol (IP) address | `pip-afw-hub` | Standard, static |
+| Hub | Firewall management public IP address | `pip-afw-mgmt-hub` | Standard, static. Required for Basic |
+| Records wing | Virtual network | `vnet-records` | `10.80.1.0/24` |
+| Records wing | Workload subnet | `snet-records` | `10.80.1.0/26`. `default_outbound_access_enabled = false` |
+| Records wing | Private endpoint subnet | `snet-records-store` | `10.80.1.64/26`. `default_outbound_access_enabled = false` |
+| Records wing | Network security group | `nsg-records` | Deny by default. Outbound rules in section 3 |
+| Records wing | Route table | `rt-records` | See section 3 |
+| Records wing | Network card, machine | `nic-records`, `vm-records` | No public IP. `Standard_B2als_v2` |
+| Records wing | File store | `strecordszeon01` | Public network access off. Shared keys off |
+| Records wing | Private endpoint | `pep-records-store` | Blob, on `snet-records-store` |
+| Records wing | Private Domain Name System (DNS) zone | `privatelink.blob.core.windows.net` | Linked to `vnet-records` and `vnet-hub` |
+| Reporting wing | Virtual network | `vnet-reporting` | `10.80.2.0/24` |
+| Reporting wing | Workload subnet | `snet-reporting` | `10.80.2.0/26`. `default_outbound_access_enabled = false` |
+| Reporting wing | Network security group | `nsg-reporting` | Deny by default. Outbound rules in section 3 |
+| Reporting wing | Route table | `rt-reporting` | See section 3 |
+| Reporting wing | Network card, machine | `nic-reporting`, `vm-reporting` | No public IP. `Standard_B2als_v2` |
+| Flow logs | Storage account | `stflowzeon01` | Standard, East US, shared keys off |
+| Outside the lab group | Network Watcher | `NetworkWatcher_eastus` | Already exists in `NetworkWatcherRG` |
+| Outside the lab group | Virtual network flow logs | one per virtual network | Live under Network Watcher. Created and deleted by `id-platform` |
+
+Peering: `vnet-records` to `vnet-hub`, and `vnet-reporting` to `vnet-hub`. The two wings are not peered to each other.
+
+No public IP on either test machine. No NAT (Network Address Translation) gateway. Admin checks use Run Command, and only while the firewall is on.
+
+## 2. Terraform roots and hand-applied platform changes
+
+| Piece | Where it lives | Who applies it |
+|---|---|---|
+| Lab group, identities, state container `lab-network`, group roles including Lab Teardown | Labs root, `infra/environments/labs` | `id-labs`, after a `labs-apply` approval |
+| GitHub environments `lab-plan-network` and `lab-apply-network` | GitHub, by hand | `scripts/new-lab-github.sh network`, once |
+| Hub, both wings, machines, file store, private endpoint, route tables, firewall switch, flow log storage and identity | New lab root, `infra/labs/network` | `id-workload-network`, after `lab-apply-network` |
+| Firewall logs linked to `log-platform-zeon01` | Management root, same switch pattern as the backup storage logs | `id-platform`, after `platform-apply`, once the firewall exists |
+| Virtual network flow logs | Management root | `id-platform`, after `platform-apply`. The lab apply identity cannot write `NetworkWatcherRG` |
+| Disk backup roles and vault | Backup phase two, later | Not this build |
+
+Hand-applied, once, before the first network apply:
+
+1. Add `network` to `labs.auto.tfvars.json` with `expires_on`, and apply the labs root. The lab module already assigns `id-teardown` the Lab Teardown role on the new group, the same way cost, backup, uptime and inventory got theirs. Checked 28 December: `id-teardown` holds Lab Teardown on those four groups, and holds nothing on a network group because that group does not exist yet.
+2. Run `scripts/new-lab-github.sh network` so the two GitHub environments point at `id-plan-network` and `id-workload-network`.
+3. Widen `id-labs` only if a later check shows vending cannot create the new group. Today it can create groups and identities.
+
+`id-workload-network` stays Contributor on `rg-network-zeon01` and Storage Blob Data Contributor on `lab-network`. It does not get subscription rights and does not write Network Watcher.
+
+The vending module still has no `needs_network` switch. Decision 12 said each lab would get a spoke from that module. This first network build puts the hub and both wings in `rg-network-zeon01` instead, as Zeon decided.
+
+## 3. Firewall on only for proof sessions
+
+Azure Firewall cannot be stopped. Off means the firewall resource is deleted. The two firewall subnets stay. Every subnet sets `default_outbound_access_enabled = false`.
+
+A variable `firewall_enabled` (yes or no) in the network lab root.
+
+**On, for a proof session**
+
+1. Create `pip-afw-hub`, `pip-afw-mgmt-hub`, `afwp-hub` and `afw-hub`.
+2. Both spoke route tables hold:
+   - `0.0.0.0/0` to the firewall private IP
+   - the other wing's `/24` to the same next hop
+3. Firewall policy:
+   - Application rule: allow `www.microsoft.com` from the two machine subnets
+   - Application rule: deny `example.com` from the two machine subnets
+   - Network rule: allow Transmission Control Protocol (TCP) 443 from the two machine subnets to the `AzureCloud` service tag, so Run Command can return results
+   - Network rule: deny the other wing's `/24`
+   - Default action remains deny
+4. Network security groups:
+   - Outbound allow TCP 443 to `AzureCloud`
+   - Outbound allow TCP 443 from `snet-records` to `snet-records-store`, so proof 3 can read the file store through the private endpoint
+   - Inbound allow TCP 443 on `snet-records-store` from `snet-records`
+   - Outbound deny the other wing
+   - Default deny
+
+Run Command needs outbound 443 to Azure. If that path is blocked, the script may run and still return no result. Source: [Run Command for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command). The guest agent talks to `168.63.129.16` on TCP 80 and 32526. That address is not subject to network security groups or user-defined routes, so those packets do not go through the firewall. Source: [Azure IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16).
+
+**Off, after the proofs**
+
+1. Both spoke route tables keep the tables and their subnet links, and hold **no** user-defined route. They do not name the firewall.
+2. Then delete `afw-hub`, the policy, and the two public IPs.
+3. Apply and teardown both work in this state, because nothing points at a missing next hop.
+4. With the firewall off and default outbound access off, the machines have no path to Azure public addresses. No Run Command check runs while the firewall is off.
+
+The wing-to-wing proof and the unapproved-website proof run only while the firewall is on.
+
+Partial hours bill as a full hour. A proof session should start and finish in as few hours as the checks need, then turn the firewall off the same day.
+
+## 4. Teardown order
+
+1. If the firewall is still on, apply the network lab with `firewall_enabled = false`. Confirm both route tables hold no user-defined route.
+2. Apply the management root with the flow log switch off. That apply signs in as `id-platform` after `platform-apply` and deletes the three virtual network flow log settings under `NetworkWatcher_eastus`. `lab-teardown` signs in as `id-teardown`, which cannot write `NetworkWatcherRG`, so it must not be the step that removes flow logs.
+3. Turn off the management-root link that sends firewall logs to the platform workspace, if that link was turned on.
+4. Run `lab-teardown` for `network`, destroy mode, as `id-teardown`. The labs-root apply in section 2 is what grants Lab Teardown on `rg-network-zeon01`. That destroy removes what the network lab root created, including `stflowzeon01` and `id-flowlogs-network`.
+5. Run the teardown check. It must show: no `afw-hub`, no public IPs, no flow log settings, no `stflowzeon01`, no machines, and `rg-network-zeon01` left with only the lab identities.
+6. Leave `NetworkWatcher_eastus` in place. It existed before this build.
+
+If a destroy fails after flow logs are gone, run teardown again before applying the lab.
+
+## 5. Verify scripts and the three proofs
+
+Follow VERIFY-STANDARD: read only, numbered PASS or FAIL, no public address or subscription id printed.
+
+| Script | When | What it checks |
+|---|---|---|
+| `scripts/verify-labs.py` | After the labs-root apply | `rg-network-zeon01`, the identities, and Lab Teardown on that group |
+| `scripts/verify-network.py` | After each network apply, firewall on or off | Names, address ranges, peerings, no public IP, `default_outbound_access_enabled` false, file store public access off, firewall present or absent to match `firewall_enabled`, route tables match section 3. Does not call Run Command |
+| `scripts/verify-network-proofs.py` | Only while the firewall is on | The three proofs below. If the firewall is off, every proof prints SKIP with that reason, not PASS |
+| `scripts/verify-all-network.sh` | When the lab is up | Labs check, network check, then proofs only if the firewall is on |
+| `scripts/verify-teardown.py` | After destroy | Extended for `network`: lab group leftovers, plus no flow logs and no `stflowzeon01` |
+
+Proofs. Run Command is used only while the firewall is on. A missing log row is not a pass.
+
+1. **Records cannot reach reporting.** From `vm-records`, try the private address of `vm-reporting`. The connection must fail. Then the firewall network rule log must show a deny or default-action row for that pair. Query:
+
+```kusto
+AZFWNetworkRule
+| where TimeGenerated > ago(1h)
+| where SourceIp == "<records-private-ip>" and DestinationIp == "<reporting-private-ip>"
+| where Action has "Deny" or ActionReason has "Default Action"
+| project TimeGenerated, SourceIp, DestinationIp, Action, ActionReason, Rule
+```
+
+The script reads the IPs inside the check and does not print them. Pass: the connection fails **and** at least one matching deny row exists. No row: FAIL. Table: [AZFWNetworkRule](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azfwnetworkrule). Do not query `NTANetAnalytics`; that table needs traffic analytics, which this build does not turn on.
+
+2. **An unapproved website is blocked and logged.** From `vm-records`, request `https://www.microsoft.com` (must succeed) and `https://example.com` (must fail). Then:
+
+```kusto
+AZFWApplicationRule
+| where TimeGenerated > ago(1h)
+| where Fqdn has "example.com"
+| where Action has "Deny" or ActionReason has "Default Action"
+| project TimeGenerated, Fqdn, Action, ActionReason, SourceIp
+```
+
+Pass: `example.com` fails **and** at least one matching deny row exists. No row: FAIL. Table: [AZFWApplicationRule](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azfwapplicationrule).
+
+3. **The records store cannot be reached from the internet.** From the Mac, request the public blob address of `strecordszeon01`. Pass: the request is refused. From `vm-records`, while the firewall is on, the same read through the private endpoint succeeds.
+
+If a table is empty because diagnostics are late, wait and query again. Still empty: FAIL, not PASS and not SKIP.
+
+## 6. Cost
+
+List prices checked 28 December 2026. East US retail Application Programming Interface (API) unless noted. Partial hours bill as a full hour.
+
+| Item | Price | Source |
+|---|---|---|
+| Azure Firewall Basic deployment | $0.395 per hour | [Azure Firewall pricing](https://azure.microsoft.com/en-us/pricing/details/azure-firewall/) and East US retail meter `Basic Deployment` |
+| Azure Firewall Basic data | $0.065 per GB | Same pages, meter `Basic Data Processed` |
+| Standard static public IPv4 | $0.005 per hour each | [IP addresses pricing](https://azure.microsoft.com/en-us/pricing/details/ip-addresses/) |
+| `Standard_B2als_v2` Linux | $0.0376 per hour | East US retail API, product Virtual Machines Basv2 Series |
+| Private endpoint | $0.01 per hour, plus $0.01 per GB processed | [Private Link pricing](https://azure.microsoft.com/en-us/pricing/details/private-link/) |
+| Virtual network flow logs | First 5 GB per month free, then $0.50 per GB | [Network Watcher pricing](https://azure.microsoft.com/en-us/pricing/details/network-watcher/) |
+| Flow log storage, Hot locally redundant | $0.0184 per GB per month | [Blob Storage pricing](https://azure.microsoft.com/en-us/pricing/details/storage/blobs/) |
+| Test machine disks | Not checked this pass | Recheck before the first apply |
+
+Firewall on, two public IPs, two `Standard_B2als_v2` machines, one private endpoint, ignoring disks and tiny data:
+
+`$0.395 + $0.010 + $0.0752 + $0.01` = about **$0.49 per hour**.
+
+A four-hour proof session is about **$2**, plus any firewall data above a few megabytes. The platform budget is $25 a month, so the firewall must not stay on overnight.
+
+Firewall off, machines still up: about **$0.09 per hour** for the two machines and the private endpoint, plus disks. Run Command is not used in that state.
+
+## 7. Build stages
+
+Each stage stops for Zeon's yes. No apply, commit, or Azure change without that yes.
+
+1. Write the network lab code, the labs-list entry, the management-root flow log switch, and the verify scripts. Checks only. No apply.
+2. Apply the labs root so `rg-network-zeon01` exists and `id-teardown` gets Lab Teardown on that group. Run `scripts/new-lab-github.sh network`. Run `verify-labs.py`.
+3. Apply the network lab with `firewall_enabled = false`. Route tables hold no user-defined route. Run `verify-network.py`. Do not run proof scripts.
+4. Apply the management root with the flow log switch on, as `id-platform`. Confirm the three flow log settings appear under Network Watcher and that `stflowzeon01` receives files with shared keys off.
+5. Turn the firewall on. Link firewall logs. Run `verify-network.py` and `verify-network-proofs.py`. Save screenshots while it is up.
+6. Turn the firewall off the same day. Confirm the route tables hold no user-defined route. Run `verify-network.py` only.
+7. Teardown only when Zeon says so: management apply deletes the flow logs, then `lab-teardown` destroys the network lab, then the teardown check.
+
+Backup phase two stays after these network proofs.
+
+## 8. Decisions, 28 December
+
+These are decided. They are no longer open.
+
+1. Hub and both wings live in `rg-network-zeon01`.
+2. Address space is `10.80.0.0/16`.
+3. Test machines are `Standard_B2als_v2`.
+4. `id-platform` creates and deletes the virtual network flow logs, through the management root.
+5. Allow `www.microsoft.com`. Deny `example.com`.
+6. Run Command goes through the firewall only, during proof sessions. No NAT gateway.
+
+Flow log storage with shared keys off: Microsoft documents that virtual network flow logs can sign in to the storage account with a user-assigned managed identity that holds Storage Blob Data Contributor. Source: [Managed identity for virtual network flow logs](https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-managed-identity). That page does not use the words "shared keys off". The first management apply checks that `NetworkWatcher_eastus` can write to `stflowzeon01` with shared keys off.
+
+## 9. Compromises
+
+| Choice | A company would |
+|---|---|
+| Basic firewall, on only for proof sessions | Standard or Premium, always on |
+| Run Command through the firewall, no Bastion, no NAT gateway | Bastion with session recording |
+| Virtual network flow logs to storage only | Add traffic analytics and alerts |
+| No key vault and no paid Defender plan | Vault with its own keys, paid Defender |
+| One resource group for hub and both wings | Hub in a connectivity subscription, each wing or team in its own subscription |
+| Firewall logs kept for the platform workspace limit | Longer retention that cannot silently drop audit logs |
+
+## Read-only check, 28 December 2026
+
+Printed values, no subscription or tenant ids. Role check repeated 28 December evening.
+
+- `id-teardown`: Lab Teardown on `rg-backup-zeon01`, `rg-cost-zeon01`, `rg-inventory-zeon01`, `rg-uptime-zeon01`. Extra read roles on some of those groups. Storage Blob Data Contributor on the lab state account. No role on `rg-network-zeon01` or `NetworkWatcherRG`.
+- `id-platform`: Contributor, Resource Policy Contributor, and Role Based Access Control Administrator on the subscription. Storage Blob Data Contributor on the platform state account. This is the identity the management apply uses.
+- `id-platform-plan`: Reader on the subscription. Storage Blob Data Reader on the platform state account.
+- `id-labs`: Labs Vending on the subscription, Labs Vending State on the lab state account, Role Based Access Control Administrator on the subscription.
+
+Earlier the same day: Network Watcher present, zero virtual networks, zero firewalls, zero flow logs. `Standard_B2als_v2` listed in East US with no restrictions.
+
+Could not be checked: a live create of Azure Firewall Basic. Whether Network Watcher can write to a shared-keys-off account until the first apply. Disk prices.
+
+Next: Claude reviews this revision. No code until Zeon's yes.

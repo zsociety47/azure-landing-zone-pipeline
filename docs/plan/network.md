@@ -7,18 +7,25 @@ A health system brings acquired clinics into Azure. Made-up data, designed with 
 Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 
 ## Agreed
-- Basic Azure Firewall, on only for proof sessions ($0.395 an hour list price, noted 24 December, not re-checked; platform budget $25 a month)
+- Hub and two spokes, peering, forced routes (28 December; in the design since 10 December)
+- Hub and both wings in one resource group, `rg-network-zeon01` (28 December). A company would put the hub and each team in separate subscriptions
+- Address space `10.80.0.0/16` (28 December)
+- Test machines `Standard_B2als_v2` (28 December)
+- Network security groups that deny by default, no public addresses, run command instead of paid Bastion (10 December)
+- Run Command goes through the firewall only, during proof sessions. No NAT gateway (28 December)
+- Private endpoint for the file store (26 December)
+- Basic Azure Firewall, on only for proof sessions ($0.395 an hour list price, re-checked 28 December; platform budget $25 a month). A company would leave Standard or Premium on
+- Flow logs saved to a storage account (28 December). The platform identity creates and deletes them. A company would add traffic analytics with alerts
+- Allow `www.microsoft.com`, deny `example.com` (28 December)
+- No key vault and no paid Defender plan (28 December). Nothing here needs a stored secret. A company holding patient data would use a key vault with its own encryption keys, plus Defender
 - Proof: the records wing cannot reach the reporting wing
 - Proof: an unapproved website is blocked and logged
 - Proof: the records store cannot be reached from the internet
 
-## Proposed, not yet agreed
-- Hub and two spokes, peering, forced routes
-- Network security groups, no public addresses
-- Private endpoint for the file store
-- Run command for admin access, no paid Bastion
-- Flow logs
-- Skip key vault and the paid Defender plan
+Build plan: [network-build.md](network-build.md).
 
-DESIGN.md still names Azure Firewall Standard and Bastion; update it.
-Next: confirm the hub and two spokes.
+## Cost compromises (rule, 28 December)
+Where a choice is made for cost, the docs, script comments and diagrams say so and name what a company would do instead. Reviewed once all design decisions are made.
+
+All cost and solo compromises: [compromises.md](compromises.md).
+Next: build from [network-build.md](network-build.md). The platform identity deletes the flow log settings before lab teardown, because those settings sit outside the lab group.

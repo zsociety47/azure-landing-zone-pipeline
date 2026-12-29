@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status:** draft design, nothing built. A front security desk (the hub) and separate locked wings (the spokes). The records wing and the reporting wing never talk to each other directly. An acquired clinic would be added as another wing.
+**Status:** draft design, nothing built. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other directly. An acquired clinic would be added as another wing. Run Command reaches the test machines only through the firewall, during proof sessions.
 
 ```mermaid
 flowchart TB
@@ -14,7 +14,7 @@ subgraph R["Records wing"]
   r3["Network security group rules"]
 end
 subgraph H["Front desk (hub)"]
-  fw["Firewall: every exit is checked"]
+  fw["Firewall: every exit is checked.<br/>Run Command uses this path"]
   log["Flow logs: who connected,<br/>allowed or blocked"]
 end
 subgraph S["Reporting wing"]
@@ -50,13 +50,15 @@ class fw,log platform
 | Network security groups | Only needed traffic gets in | Build |
 | Private endpoint | Records do not travel by a public address | Build for the file store |
 | No public addresses | Machines cannot be reached from the internet | Build |
-| Admin access | No shared password or open port | Run command, no paid Bastion |
-| Flow logs | Evidence of what connected | Build |
+| Admin access | No shared password or open port | Run Command through the firewall, proof sessions only, no paid Bastion, no NAT gateway |
+| Flow logs | Evidence of what connected | Build. Platform identity writes them. A company would add traffic analytics |
 | Key vault and own encryption keys | The clinic holds its keys | Skipped in this lab |
 | Defender and compliance report | Watches for threats | Paid plan skipped |
 
-Firewall list price noted 24 December 2026 (not re-checked): $0.395 an hour Basic, $1.25 Standard. The platform budget is $25 a month.
+Firewall list price re-checked 28 December 2026: $0.395 an hour Basic, $1.25 Standard. The platform budget is $25 a month. One resource group holds the hub and both wings. A company would use a connectivity subscription and a subscription per team.
 
 ## What the law asks
 
 HIPAA asks for access control, records of activity, protection from alteration and protection in transit. It does not name hub and spoke, so this is described as designed with HIPAA safeguards in mind.
+
+Solo lab choices shown here (cost or teardown), and what a company would do instead: [compromises](../plan/compromises.md).
