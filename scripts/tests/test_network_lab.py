@@ -129,6 +129,9 @@ class NetworkLabTest(unittest.TestCase):
         self.assertNotIn("AzureFirewallApplicationRule", MANAGEMENT_LOGS)
         self.assertIn("for_each = local.network_flow_targets", MANAGEMENT_LOGS)
         self.assertIn("var.network_flow_logs_enabled ?", MANAGEMENT_LOGS)
+        switches = json.loads((ROOT / "infra/environments/management/network-logs.auto.tfvars.json").read_text())
+        self.assertEqual(switches["network_flow_logs_enabled"], True)
+        self.assertEqual(switches["network_firewall_logs_enabled"], False)
 
     def test_labs_list_includes_network(self):
         self.assertEqual(LABS["labs"]["network"]["expires_on"], "2027-01-31")
@@ -140,7 +143,7 @@ class NetworkLabTest(unittest.TestCase):
 
     def test_lab_workflow_passes_firewall_only_for_network(self):
         self.assertIn("firewall:", LAB_WORKFLOW)
-        self.assertIn("default: off", LAB_WORKFLOW)
+        self.assertIn("default: 'off'", LAB_WORKFLOW)
         self.assertEqual(LAB_WORKFLOW.count("TF_VAR_firewall_enabled=true"), 3)
         self.assertEqual(LAB_WORKFLOW.count("TF_VAR_firewall_enabled=false"), 3)
         self.assertIn('if [ "$LAB" = "network" ]; then', LAB_WORKFLOW)

@@ -217,7 +217,7 @@ Each stage stops for Zeon's yes. No apply, commit, or Azure change without that 
 1. Write the network lab code, the labs-list entry, the management-root flow log switch, and the verify scripts. Checks only. No apply.
 2. Apply the labs root so `rg-network-zeon01` exists and `id-teardown` gets Lab Teardown on that group. Run `scripts/new-lab-github.sh network`. Run `verify-labs.py`.
 3. Apply the network lab with `firewall_enabled = false`. Route tables hold no user-defined route. Run `verify-network.py`. Do not run proof scripts.
-4. Apply the management root with the flow log switch on, as `id-platform`. Confirm the three flow log settings appear under Network Watcher and that `stflowzeon01` receives files with shared keys on.
+4. Apply the management root with the flow log switch on, as `id-platform`. The switch lives in `infra/environments/management/network-logs.auto.tfvars.json`. Confirm the three flow log settings appear under Network Watcher and that `stflowzeon01` receives files with shared keys on. Flow files appear only while the machines run.
 5. Turn the firewall on. Link firewall logs. Run `verify-network.py` and `verify-network-proofs.py`. Save screenshots while it is up.
 6. Turn the firewall off the same day. Confirm the route tables hold no user-defined route. Run `verify-network.py` only.
 7. Teardown only when Zeon says so: management apply deletes the flow logs, then `lab-teardown` destroys the network lab, then the teardown check.
