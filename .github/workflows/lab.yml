@@ -21,9 +21,9 @@ on:
         description: Firewall on or off. Used only when lab is network. A company would change this in a pull request.
         type: choice
         options:
-          - off
-          - on
-        default: off
+          - 'off'
+          - 'on'
+        default: 'off'
 
 permissions:
   contents: read

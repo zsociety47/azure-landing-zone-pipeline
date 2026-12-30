@@ -7,6 +7,47 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LAB = (ROOT / ".github/workflows/lab.yml").read_text()
 TEARDOWN = (ROOT / ".github/workflows/lab-teardown.yml").read_text()
 
+# YAML 1.1 treats unquoted off/on as booleans. GitHub then rejects
+# `-f firewall=off`. Quoted values stay the strings off and on.
+YAML11_FALSE = {"off", "no", "false"}
+YAML11_TRUE = {"on", "yes", "true"}
+
+
+def yaml11_scalar(token):
+    raw = token.strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+        return raw[1:-1]
+    lowered = raw.lower()
+    if lowered in YAML11_FALSE:
+        return False
+    if lowered in YAML11_TRUE:
+        return True
+    return raw
+
+
+def firewall_choice(text):
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == "firewall:")
+    options = []
+    default = None
+    in_options = False
+    for line in lines[start + 1 :]:
+        stripped = line.strip()
+        if stripped.endswith(":") and not stripped.startswith("-") and not line.startswith("        "):
+            break
+        if stripped == "options:":
+            in_options = True
+            continue
+        if in_options and stripped.startswith("- "):
+            options.append(yaml11_scalar(stripped[2:]))
+            continue
+        if stripped.startswith("default:"):
+            default = yaml11_scalar(stripped.split(":", 1)[1])
+            break
+        if in_options and stripped and not stripped.startswith("- "):
+            in_options = False
+    return options, default
+
 
 class LabWorkflowTest(unittest.TestCase):
     def test_dispatch_only(self):
@@ -121,10 +162,17 @@ class LabWorkflowTest(unittest.TestCase):
 
     def test_firewall_choice_defaults_off_and_is_shown(self):
         self.assertIn("firewall:", LAB)
-        self.assertIn("default: off", LAB)
         self.assertIn("Firewall: ${FIREWALL}", LAB)
         self.assertEqual(LAB.count("name: Firewall variable"), 3)
         self.assertNotIn("TF_VAR_firewall_enabled", TEARDOWN)
+
+    def test_firewall_choice_options_are_the_strings_off_and_on(self):
+        options, default = firewall_choice(LAB)
+        self.assertEqual(options, ["off", "on"])
+        self.assertEqual(default, "off")
+        self.assertIsInstance(options[0], str)
+        self.assertIsInstance(options[1], str)
+        self.assertIsInstance(default, str)
 
 
 

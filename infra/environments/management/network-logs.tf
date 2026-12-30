@@ -1,8 +1,11 @@
-# Off until a later apply turns a switch on. Ids are built from names
-# so this root can plan before the network lab exists. id-platform
-# creates and deletes the flow logs. The lab apply identity cannot
-# write NetworkWatcherRG. Flow log storage keeps shared keys on so
-# Network Watcher can write. A company would use a managed identity.
+# Flow logs turn on through network-logs.auto.tfvars.json after the
+# network lab exists. Firewall logs stay off until the proof session.
+# A company would change those switches in a reviewed pull request and
+# leave the logs on. Ids are built from names so this root can plan
+# before the network lab exists. id-platform creates and deletes the
+# flow logs. The lab apply identity cannot write NetworkWatcherRG.
+# Flow log storage keeps shared keys on so Network Watcher can write.
+# A company would use a managed identity.
 
 locals {
   network_group_name = "rg-network-${var.name_suffix}"
