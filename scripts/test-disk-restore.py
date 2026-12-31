@@ -9,6 +9,12 @@ vm-disk uses the NVMe controller. LUN 0 is /dev/disk/azure/data/by-lun/0,
 not /dev/disk/azure/scsi1/lun0. The script refuses to format unless that
 device is 4 GB, has no partitions, is not mounted, and is not the OS disk.
 
+Azure Run Command starts guest scripts with /bin/sh, which is dash on this
+image. dash rejects `set -o pipefail`. Every guest script is therefore
+piped to bash through a quoted here-document. Each guest script must print
+a final OK marker. The Mac script fails closed without it, and never
+detaches a disk unless unmount reported OK.
+
 Always ends by detaching disk-restored and reattaching disk-data, also
 after a failure, so teardown and Terraform still work. Only one restored
 disk may exist, named disk-restored.
@@ -19,6 +25,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -52,6 +59,11 @@ KEEP_BODY = "disk-keep-v1"
 OVERWRITE_BODY = "disk-overwrite-v1"
 DELETE_BODY = "disk-delete-v1"
 OVERWRITE_AFTER = "disk-overwrite-v2"
+GUEST_DELIMITER = "DISK_RESTORE_GUEST"
+GUID = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+SUBSCRIPTION_PATH = re.compile(r"/subscriptions/[^/\s]+")
 
 
 def az(*args, timeout=READ_TIMEOUT):
@@ -113,20 +125,65 @@ def expected_fingerprints():
     }
 
 
+def bash_wrapper(script):
+    """Run Command starts dash. Pipe the guest script to bash."""
+    body = (script or "").strip() + "\n"
+    if GUEST_DELIMITER in body:
+        raise ValueError("guest script contains the wrapper delimiter")
+    return (
+        f"bash <<'{GUEST_DELIMITER}'\n"
+        f"{body}"
+        f"{GUEST_DELIMITER}\n"
+        'status=$?\n'
+        'if [ "$status" -eq 0 ]; then echo OK; fi\n'
+        'exit "$status"\n'
+    )
+
+
+def split_run_output(message):
+    stdout, stderr = message or "", ""
+    if "[stdout]" in stdout:
+        rest = stdout.split("[stdout]", 1)[1]
+        if "[stderr]" in rest:
+            stdout, stderr = rest.split("[stderr]", 1)
+        else:
+            stdout, stderr = rest, ""
+    return stdout, stderr
+
+
+def redact(text):
+    cleaned = GUID.sub("[id]", text or "")
+    return SUBSCRIPTION_PATH.sub("/subscriptions/[id]", cleaned)
+
+
+def guest_ok(stdout):
+    return any(line.strip() == "OK" for line in (stdout or "").splitlines())
+
+
 def run_command(script):
     result = az(
         "vm", "run-command", "invoke",
         "-g", GROUP, "-n", VM,
         "--command-id", "RunShellScript",
-        "--scripts", script,
+        "--scripts", bash_wrapper(script),
         timeout=RUN_TIMEOUT,
     )
     if not isinstance(result, dict):
+        print("FAIL  guest stderr: Run Command returned no output")
         return None
     text = "\n".join(item.get("message") or "" for item in result.get("value") or [])
-    if "[stdout]" in text:
-        text = text.split("[stdout]", 1)[1].split("[stderr]", 1)[0]
-    return text
+    stdout, stderr = split_run_output(text)
+    if not guest_ok(stdout):
+        printed = redact(stderr).strip() or "guest script did not print OK"
+        print(f"FAIL  guest stderr: {printed}")
+        return None
+    return stdout
+
+
+def unmount_disk():
+    """Unmount the data disk. Detach only after this reports OK."""
+    text = run_command(UNMOUNT) or ""
+    return "UNMOUNTED" in text and guest_ok(text)
 
 
 def parse_hashes(text):
@@ -401,11 +458,15 @@ fi
 echo UNMOUNTED
 """
 
+GUEST_SCRIPTS = (MOUNT_AND_WRITE, DAMAGE, READ_HASHES, UNMOUNT)
+
 
 def restore_to_original():
     """Detach disk-restored if present and reattach disk-data at LUN 0."""
     step(90, "cleanup: unmount, detach disk-restored, reattach disk-data")
-    run_command(UNMOUNT)
+    if not unmount_disk():
+        print("FAIL  unmount did not report OK; disk was not detached")
+        return False
     machine = az("vm", "show", "-g", GROUP, "-n", VM) or {}
     names = attached_disks(machine)
     if RESTORED in names:
@@ -524,7 +585,7 @@ def live_run():
 
         step(5, "overwrite one file and delete one file")
         damaged = run_command(DAMAGE) or ""
-        if "DELETED" not in damaged:
+        if "DELETED" not in damaged or not guest_ok(damaged):
             return fail("damage step did not delete the file")
 
         step(6, "restore that recovery point to disk-restored")
@@ -581,7 +642,8 @@ def live_run():
             return fail(f"restored disks {extras}")
 
         step(7, "detach disk-data, attach disk-restored, compare fingerprints")
-        run_command(UNMOUNT)
+        if not unmount_disk():
+            return fail("unmount did not report OK; disk was not detached")
         ok, _ = az_ok("vm", "disk", "detach", "-g", GROUP, "--vm-name", VM, "--name", DISK, timeout=RUN_TIMEOUT)
         if not ok:
             return fail("could not detach disk-data")
