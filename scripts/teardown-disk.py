@@ -7,8 +7,12 @@ Lab Teardown is */read and */delete. Stop protection is an action, so
 that step may be refused. Delete of the backup instance is the step
 that removes recovery points. Snapshot and restored-disk deletes are
 */delete on the copies group and the lab group.
+Only a real not-found may print that the vault is already gone. Any
+other read or delete failure exits 1. Long deletes may take more than
+60 seconds.
 """
 import json
+import re
 import subprocess
 import sys
 
@@ -17,20 +21,28 @@ GROUP = f"rg-disk-{SUFFIX}"
 COPIES = f"rg-diskcopies-{SUFFIX}"
 VAULT = "bvault-disk"
 RESTORED = "disk-restored"
-AZ_TIMEOUT = 60
+READ_TIMEOUT = 60
+DELETE_TIMEOUT = 600
+NOT_FOUND = re.compile(
+    r"ResourceNotFound|ResourceGroupNotFound|\(NotFound\)|was not found|could not be found",
+    re.IGNORECASE,
+)
 
 
-def az(*args):
+def az(*args, timeout=READ_TIMEOUT):
     try:
         run = subprocess.run(
             ["az", *args, "-o", "json"],
             capture_output=True,
             text=True,
-            timeout=AZ_TIMEOUT,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
         return None, "timeout"
+    combined = f"{run.stderr or ''}\n{run.stdout or ''}"
     if run.returncode != 0:
+        if NOT_FOUND.search(combined):
+            return None, "not_found"
         return None, "failed"
     if not run.stdout.strip():
         return {}, None
@@ -40,15 +52,18 @@ def az(*args):
         return None, "failed"
 
 
-def az_ok(*args):
-    data, err = az(*args)
+def az_ok(*args, timeout=READ_TIMEOUT):
+    data, err = az(*args, timeout=timeout)
     return err is None, data
 
 
 def main():
     vault, vault_err = az("dataprotection", "backup-vault", "show", "-g", GROUP, "-v", VAULT)
-    if vault_err or not vault:
+    if vault_err == "not_found":
         print("No backup vault to clean.")
+    elif vault_err or not vault:
+        print("Could not read the backup vault.")
+        return 1
     else:
         instances, list_err = az("dataprotection", "backup-instance", "list", "-g", GROUP, "-v", VAULT)
         if list_err or not isinstance(instances, list):
@@ -71,6 +86,7 @@ def main():
             deleted, _ = az_ok(
                 "dataprotection", "backup-instance", "delete",
                 "-g", GROUP, "--vault-name", VAULT, "-n", name, "--yes",
+                timeout=DELETE_TIMEOUT,
             )
             if deleted:
                 print(f"Deleted backup instance {name}.")
@@ -91,7 +107,7 @@ def main():
         name = item.get("name")
         if not name:
             continue
-        deleted, _ = az_ok("snapshot", "delete", "-g", COPIES, "-n", name)
+        deleted, _ = az_ok("snapshot", "delete", "-g", COPIES, "-n", name, timeout=DELETE_TIMEOUT)
         if not deleted:
             print(f"Could not delete snapshot {name}.")
             return 1
@@ -107,15 +123,20 @@ def main():
         name = item.get("name")
         if not name:
             continue
-        deleted, _ = az_ok("disk", "delete", "-g", COPIES, "-n", name, "--yes")
+        deleted, _ = az_ok("disk", "delete", "-g", COPIES, "-n", name, "--yes", timeout=DELETE_TIMEOUT)
         if not deleted:
             print(f"Could not delete copies-group disk {name}.")
             return 1
         print(f"Deleted copies-group disk {name}.")
 
-    restored, _ = az("disk", "show", "-g", GROUP, "-n", RESTORED)
-    if restored:
-        deleted, _ = az_ok("disk", "delete", "-g", GROUP, "-n", RESTORED, "--yes")
+    restored, restored_err = az("disk", "show", "-g", GROUP, "-n", RESTORED)
+    if restored_err == "not_found":
+        print(f"No {RESTORED} disk to remove.")
+    elif restored_err:
+        print(f"Could not read {RESTORED}.")
+        return 1
+    elif restored:
+        deleted, _ = az_ok("disk", "delete", "-g", GROUP, "-n", RESTORED, "--yes", timeout=DELETE_TIMEOUT)
         if not deleted:
             print(f"Could not delete {RESTORED}.")
             return 1

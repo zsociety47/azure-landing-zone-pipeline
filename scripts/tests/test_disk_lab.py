@@ -86,6 +86,7 @@ class DiskLabTest(unittest.TestCase):
         self.assertIn("stop-protection", TEARDOWN_DISK)
         self.assertIn("disk-restored", TEARDOWN_DISK)
         self.assertIn("python3 scripts/teardown-disk.py", TEARDOWN_WORKFLOW)
+        self.assertIn("az extension add --name dataprotection", TEARDOWN_WORKFLOW)
         cleanup_at = TEARDOWN_WORKFLOW.index("name: Stop disk backup and remove copies")
         plan_at = TEARDOWN_WORKFLOW.index("name: Plan destroy")
         self.assertLess(cleanup_at, plan_at)
