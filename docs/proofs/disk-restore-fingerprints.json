@@ -1,0 +1,13 @@
+{
+  "files": {
+    "keep.txt": "f670a2e6d1511753549cda6a2bd855d89f6f8144c7770f82b912920f4fe8d41a",
+    "overwrite.txt": "f03fccd6f45303ec2f4319529cf7d6239fab1eb220dc804b979998eda8ac8c5e",
+    "delete.txt": "42917d04ca21edabbb305bf6aafa7da41ee1c35ef909fa56db81796021405a48"
+  },
+  "started": "2026-12-31T23:47:52Z",
+  "files_written": "2026-12-31T23:48:27Z",
+  "restore_started": "2026-12-31T23:52:14Z",
+  "restore_finished": "2026-12-31T23:55:57Z",
+  "restore_minutes": 3.72,
+  "finished": "2026-12-31T23:57:14Z"
+}
