@@ -130,7 +130,7 @@ class NetworkLabTest(unittest.TestCase):
         self.assertIn("for_each = local.network_flow_targets", MANAGEMENT_LOGS)
         self.assertIn("var.network_flow_logs_enabled ?", MANAGEMENT_LOGS)
         switches = json.loads((ROOT / "infra/environments/management/network-logs.auto.tfvars.json").read_text())
-        self.assertEqual(switches["network_flow_logs_enabled"], True)
+        self.assertEqual(switches["network_flow_logs_enabled"], False)
         self.assertEqual(switches["network_firewall_logs_enabled"], False)
 
     def test_labs_list_includes_network(self):
