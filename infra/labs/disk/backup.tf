@@ -3,8 +3,8 @@
 # both on. Disk copies are snapshots in rg-diskcopies-zeon01. The
 # vault identity, not id-workload-disk, needs Disk Backup Reader on
 # the disk and Disk Snapshot Contributor on the copies group. Those
-# grants wait for a later approved labs run. The backup instance
-# stays off until then.
+# grants are made by the labs root. The backup instance is created
+# when backup_instance_enabled is true.
 
 resource "azurerm_data_protection_backup_vault" "disk" {
   name                = "bvault-disk"
