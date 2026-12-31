@@ -143,9 +143,12 @@ def held(name):
         LABS_CONTAINER_ID.lower(): "labs state container",
         LAB_ACCOUNT_ID.lower(): "lab state account",
     }
-    for lab in LABS:
+    for lab, spec in LABS.items():
         where[f"{SUB}/resourceGroups/rg-{lab}-{SUFFIX}".lower()] = f"rg-{lab}-{SUFFIX}"
         where[f"{LAB_ACCOUNT_ID}/blobServices/default/containers/lab-{lab}".lower()] = f"lab-{lab}"
+        if spec.get("copies_group") is True:
+            copies_name = f"rg-{lab}copies-{SUFFIX}"
+            where[f"{SUB}/resourceGroups/{copies_name}".lower()] = copies_name
     return sorted((a["roleDefinitionName"], where.get(a["scope"].lower(), "another scope"))
                   for a in assignments if principals[name] and a["principalId"] == principals[name])
 
@@ -170,6 +173,7 @@ expected = {
         ] + ([(CALLBACK_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("callback_url_access") is True else [])
         + ([(APP_SETTINGS_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("app_settings_read") is True else [])
         + ([(NETWORK_TEARDOWN_ROLE, f"rg-{lab}-{SUFFIX}")] if spec.get("network_teardown") is True else [])
+        + ([(TEARDOWN_ROLE, f"rg-{lab}copies-{SUFFIX}")] if spec.get("copies_group") is True else [])
     ],
 }
 for number, (name, want) in enumerate(expected.items(), start=9):

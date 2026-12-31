@@ -164,6 +164,12 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Install dataprotection extension
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy' && matrix.lab == 'disk'
+        run: |
+          set -euo pipefail
+          az extension add --name dataprotection --only-show-errors
+
       - name: Stop disk backup and remove copies
         if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy' && matrix.lab == 'disk'
         run: |
