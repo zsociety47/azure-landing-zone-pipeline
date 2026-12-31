@@ -30,6 +30,7 @@ GRANTABLE = ["Reader", "Contributor", "Storage Blob Data Reader",
              "Log Analytics Data Reader", "Monitoring Reader",
              "Monitoring Metrics Publisher", "Azure Service Bus Data Sender",
              "Azure Service Bus Data Receiver", "Cognitive Services OpenAI User"]
+DISK_BACKUP_ROLES = ["Disk Backup Reader", "Disk Snapshot Contributor", "Disk Restore Operator"]
 TEARDOWN_ROLE = f"Lab Teardown ({SUFFIX})"
 CALLBACK_ROLE = f"Lab Callback URL ({SUFFIX})"
 APP_SETTINGS_ROLE = f"Lab App Settings Read ({SUFFIX})"
@@ -213,7 +214,7 @@ labs_condition = next((a.get("condition") or "" for a in assignments
                        if principals.get("id-labs")
                        and a["principalId"] == principals["id-labs"]
                        and a["roleDefinitionName"] == "Role Based Access Control Administrator"), "")
-labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE, PLATFORM_LINKS_ROLE, APP_SETTINGS_ROLE, NETWORK_TEARDOWN_ROLE]
+labs_guids = [r["name"] for n in GRANTABLE + [TEARDOWN_ROLE, CALLBACK_ROLE, PLATFORM_LINKS_ROLE, APP_SETTINGS_ROLE, NETWORK_TEARDOWN_ROLE] + DISK_BACKUP_ROLES
               for r in (az("role", "definition", "list", "--name", n) or [])]
 labs_listed = {g.strip() for part in labs_condition.split("GuidEquals {")[1:]
                for g in part.split("}")[0].split(",")}
@@ -221,12 +222,15 @@ callback_guids = {r["name"] for r in (az("role", "definition", "list", "--name",
 platform_links_guids = {r["name"] for r in (az("role", "definition", "list", "--name", PLATFORM_LINKS_ROLE) or [])}
 app_settings_guids = {r["name"] for r in (az("role", "definition", "list", "--name", APP_SETTINGS_ROLE) or [])}
 network_teardown_guids = {r["name"] for r in (az("role", "definition", "list", "--name", NETWORK_TEARDOWN_ROLE) or [])}
-check(18, "id-labs role granting is the platform allow-list plus the callback URL, platform links, app settings read, and network teardown roles, and only to app identities",
-      len(labs_guids) == len(GRANTABLE) + 5 and labs_listed == set(labs_guids)
+disk_backup_guids = {r["name"] for n in DISK_BACKUP_ROLES
+                     for r in (az("role", "definition", "list", "--name", n) or [])}
+check(18, "id-labs role granting is the platform allow-list plus the callback URL, platform links, app settings read, network teardown, and three disk backup roles, and only to app identities",
+      len(labs_guids) == len(GRANTABLE) + 8 and labs_listed == set(labs_guids)
       and labs_condition.count("'ServicePrincipal'") == 2
       and "roleAssignments/write" in labs_condition and "roleAssignments/delete" in labs_condition
       and callback_guids.isdisjoint(listed) and platform_links_guids.isdisjoint(listed)
       and app_settings_guids.isdisjoint(listed) and network_teardown_guids.isdisjoint(listed)
+      and disk_backup_guids.isdisjoint(listed)
       and condition != "")
 
 labs_state_on_main = any(

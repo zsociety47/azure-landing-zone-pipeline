@@ -30,4 +30,12 @@ locals {
     "Azure Service Bus Data Receiver",
     "Cognitive Services OpenAI User",
   ])
+
+  # Labs pipeline only. id-platform must not grant these.
+  # The vault identity needs them for disk backup and restore.
+  labs_only_grantable_role_names = toset([
+    "Disk Backup Reader",
+    "Disk Snapshot Contributor",
+    "Disk Restore Operator",
+  ])
 }
