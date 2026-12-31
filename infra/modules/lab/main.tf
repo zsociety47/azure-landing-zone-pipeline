@@ -25,6 +25,15 @@ resource "azurerm_resource_group" "lab" {
   tags     = local.tags
 }
 
+# Disk copies live apart from the test disk. Only the disk lab sets this.
+resource "azurerm_resource_group" "copies" {
+  count = var.copies_group ? 1 : 0
+
+  name     = "rg-${var.name}copies-${var.name_suffix}"
+  location = var.location
+  tags     = local.tags
+}
+
 resource "azurerm_user_assigned_identity" "plan" {
   name                = "id-plan-${var.name}"
   location            = azurerm_resource_group.lab.location
@@ -100,6 +109,17 @@ resource "azurerm_role_assignment" "plan_reader" {
   description                      = "Lets the lab plan identity read this lab group."
 }
 
+resource "azurerm_role_assignment" "plan_copies_reader" {
+  count = var.copies_group ? 1 : 0
+
+  scope                            = azurerm_resource_group.copies[0].id
+  role_definition_name             = "Reader"
+  principal_id                     = azurerm_user_assigned_identity.plan.principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lets the lab plan identity read the disk copies group."
+}
+
 resource "azurerm_role_assignment" "plan_state" {
   scope                            = azurerm_storage_container.lab.id
   role_definition_name             = "Storage Blob Data Reader"
@@ -170,6 +190,17 @@ resource "azurerm_role_assignment" "teardown_group" {
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
   description                      = "Lab Teardown role on this lab group only."
+}
+
+resource "azurerm_role_assignment" "teardown_copies" {
+  count = var.copies_group ? 1 : 0
+
+  scope                            = azurerm_resource_group.copies[0].id
+  role_definition_id               = var.teardown_role_definition_id
+  principal_id                     = var.teardown_principal_id
+  principal_type                   = "ServicePrincipal"
+  skip_service_principal_aad_check = true
+  description                      = "Lab Teardown role on the disk copies group only."
 }
 
 # Only a lab that sets the flag gets this one-action role. Destroy

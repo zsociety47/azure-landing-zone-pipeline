@@ -23,7 +23,7 @@ GitHub Actions signs in with OpenID Connect (OIDC), so no Azure password is stor
 | Backup, phase 1 | Running; uploads-stopped alert fired 26 December | Daily email arrived; restore tests passed |
 | Uptime monitor | Proven and torn down | Alerts fired; teardown 7 of 7 after one manual delete |
 | Inventory tracker | Proven and torn down | Teardown verify 5 of 5 on 28 December; Smart Detection was removed by hand |
-| Network | Built and proven 31 December; firewall off, not torn down | 26 of 26 checks and 3 of 3 proofs passed |
+| Network | Built and proven 31 December; torn down 31 December | 26 of 26 checks and 3 of 3 proofs passed |
 | Backup phase 2 (disk restore) | Designed on paper: [backup phase 2](backup-phase-2.md) | No resources built |
 
 ## Proof saved in this repository
@@ -43,7 +43,7 @@ Every commit, merge, apply, Azure change and teardown waits for approval.
 1. Inventory teardown: done 28 December. A fix for the AI account purge is still needed before the next build.
 2. Cost: done 28 December.
 3. Backup: remove the access role, switch off the log link, teardown.
-4. Network: built and proven 31 December, teardown left. Backup phase 2: not built.
+4. Network: built, proven, and torn down 31 December. Backup phase 2: not built.
 5. Delete lock on the state group: added by hand 28 December.
 6. A README-only repo per lab, then video and LinkedIn post.
 

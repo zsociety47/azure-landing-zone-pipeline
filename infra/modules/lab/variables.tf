@@ -111,6 +111,17 @@ variable "network_teardown" {
   default     = false
 }
 
+variable "copies_group" {
+  description = "When true, create rg-<name>copies-<suffix> for disk backup copies. Used only by the disk lab."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = var.copies_group == false || var.name == "disk"
+    error_message = "copies_group is used only by the disk lab."
+  }
+}
+
 variable "network_teardown_role_definition_id" {
   description = "Role definition id of the Lab Network Teardown custom role. Do not print it."
   type        = string

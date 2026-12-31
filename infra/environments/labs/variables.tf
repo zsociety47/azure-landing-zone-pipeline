@@ -108,6 +108,7 @@ variable "labs" {
     platform_links      = optional(bool, false)
     sql_admin           = optional(bool, false)
     network_teardown    = optional(bool, false)
+    copies_group        = optional(bool, false)
   }))
   default = {}
 }

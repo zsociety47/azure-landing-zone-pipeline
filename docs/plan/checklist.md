@@ -1,6 +1,6 @@
 # Checklist: what is left
 
-Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
+Updated 31 December 2026. Each commit, merge, apply, Azure change and teardown waits for approval.
 
 ## 26 and 27 December
 - [x] Cost: 8:00 AM Eastern email, 26 December
@@ -47,7 +47,8 @@ Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Inventory: proofs run, screenshots and results saved in docs/screenshots (inventory-01 to 09)
 - [x] Inventory: teardown (verify 5 of 5 on 28 December; Smart Detection removed by hand)
 - [ ] Inventory tracker: add it to the uptime monitor
-- [ ] Network (hub and spoke) and backup phase 2
+- [x] Network (hub and spoke): built, proven, and torn down 31 December
+- [ ] Backup phase 2
 - [x] Delete lock on the state group (added by hand, 28 December)
 - [ ] README-only repo per lab
 - [ ] Videos and LinkedIn posts

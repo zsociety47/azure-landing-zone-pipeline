@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status:** built and proven 31 December 2026; the firewall is off between proof sessions. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other.
+**Status:** built and proven 31 December 2026; torn down 31 December 2026. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other.
 
 ```mermaid
 flowchart TB

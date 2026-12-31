@@ -1,6 +1,6 @@
 # Azure backup phase two: the plan
 
-26 December 2026. Designed on paper; nothing in phase 2 is built.
+26 December 2026. Designed on paper. Stage 2 of the disk lab setup is in a pull request; nothing in phase 2 is applied.
 
 Phase 1 protects cloud files. Phase 2 proves a computer's disk can be brought back after an overwrite or a delete. Made-up data, designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
@@ -11,8 +11,9 @@ Diagrams: [phase two](../diagrams/backup-phase-2.md), [both phases](../diagrams/
 - Backup vault: hourly, own identity, one location, lock off
 - Disk copies in the same region; restored disk must match fingerprints
 - Outbound (decided 31 December): a NAT (network address translation) gateway on the test subnet, no public IP (Internet Protocol) address on the machine, outbound limited to Azure on TCP 443 so Run Command can return results. Claude first picked a public address on the machine; DeepSeek and Gemini picked the gateway. A company would route through a central firewall with tighter filtering
-- To check before building: whether teardown needs a small extra role to detach the gateway and security group, as the network lab did
+- Teardown rights (decided 31 December, option A): add `Microsoft.Network/natGateways/write`, `Microsoft.Network/natGateways/join/action`, and `Microsoft.Network/publicIPAddresses/join/action` to the existing Lab Network Teardown role, and switch that role on for the `disk` lab. Those three actions are assumed needed to detach the NAT (network address translation) gateway and its public IP (Internet Protocol) address. They have not been proven by a failed destroy. Gemini, DeepSeek and Claude picked A over a delete-only teardown that removes state, which has never been run here. A company would test teardown rights in a non-production subscription first
 - Home (decided 31 December): its own lab, `disk`, so it builds and tears down apart from phase one. Needs its own identity and a platform change. A company would more likely keep backup with each workload, with central policy and monitoring
+- Copies group (stage 2): the lab module can create `rg-diskcopies-zeon01` when the `disk` lab sets `copies_group`. `id-teardown` gets Lab Teardown on that group. `id-plan-disk` gets Reader. Nothing else is assigned there yet. The apply identity will need write access when the vault is built
 - Recovery (decided 26 December): detach the damaged disk, attach the restored disk, check fingerprints. Keep the removed disk until they match, then delete it
 - To check before building: the restored disk is in the same availability zone as the test computer
 - Disk copies (decided 26 December): a new resource group only for the copies, apart from the test disk and phase 1. It cannot be changed once set

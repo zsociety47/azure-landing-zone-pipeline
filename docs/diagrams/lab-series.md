@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status, 31 December 2026:** the landing zone is built. Cost, uptime and inventory were proven and torn down. File backup is proven and running. The network lab is built and proven. Disk restore is designed, not built. This is a scaled-down model on one subscription.
+**Status, 31 December 2026:** the landing zone is built. Cost, uptime, inventory and networking were proven and torn down. File backup is proven and running. Disk restore is designed, not built. This is a scaled-down model on one subscription.
 
 The platform is like an office building: a room for each team, keys, house rules, a logbook and a cleanup crew. Each lab is a team in one of those rooms.
 
