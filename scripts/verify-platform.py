@@ -270,8 +270,12 @@ check(22, f"{APP_SETTINGS_ROLE}: only Microsoft.Web/sites/config/list/action",
 
 network_teardown_roles = az("role", "definition", "list", "--name", NETWORK_TEARDOWN_ROLE) or []
 network_teardown_perms = network_teardown_roles[0]["permissions"][0] if len(network_teardown_roles) == 1 else {}
-check(23, f"{NETWORK_TEARDOWN_ROLE}: only Microsoft.Network/virtualNetworks/subnets/write",
-      set(network_teardown_perms.get("actions", [])) == {"Microsoft.Network/virtualNetworks/subnets/write"}
+check(23, f"{NETWORK_TEARDOWN_ROLE}: subnet write plus network security group and route table join",
+      set(network_teardown_perms.get("actions", [])) == {
+          "Microsoft.Network/virtualNetworks/subnets/write",
+          "Microsoft.Network/networkSecurityGroups/join/action",
+          "Microsoft.Network/routeTables/join/action",
+      }
       and not network_teardown_perms.get("notActions") and not network_teardown_perms.get("dataActions"),
       network_teardown_perms.get("actions", "missing"))
 

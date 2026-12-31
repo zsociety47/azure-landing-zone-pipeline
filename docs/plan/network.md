@@ -23,6 +23,7 @@ Diagram: [hub and spoke](../diagrams/network-hub-spoke.md)
 - Proof: the records wing cannot reach the reporting wing
 - Proof: an unapproved website is blocked and logged
 - Proof: the records store has public access off and cannot be reached from the internet. The records machine reaches it privately and reads no files, because it has no identity
+- Lab Network Teardown holds subnet write plus `Microsoft.Network/networkSecurityGroups/join/action` and `Microsoft.Network/routeTables/join/action` (31 December). The first destroy detached the store subnet, which held only a network security group. Both spoke subnets still held a network security group and a route table, and those detaches failed. Microsoft lists join/action as the permission to join those two resources. The join actions are added only after that destroy asked for them. Lab Teardown stays read and delete
 
 Build plan: [network-build.md](network-build.md).
 
