@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-The backup idea in everyday words. Nothing here is built yet.
+The backup idea in everyday words. The file part is built and proven; the disk part is not built yet.
 
 ## The idea
 

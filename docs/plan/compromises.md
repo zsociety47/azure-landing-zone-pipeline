@@ -15,16 +15,16 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 ## Cost
 | Choice | A company would | Status |
 | --- | --- | --- |
-| Basic firewall, on only for proof sessions | Standard or Premium, always on | Designed |
-| Firewall on or off is a lab workflow input, default off | Change the firewall in a reviewed pull request, not with a workflow input | Designed |
-| Network allow to `AzureCloud` on TCP 443, so Run Command can return | Do not allow the whole `AzureCloud` tag, or put the site filter first. Network rules run before application rules, so an Azure-hosted site bypasses the site filter | Designed |
-| Run Command through the firewall, no Bastion, no NAT gateway | Bastion with session recording | Designed |
-| Flow logs to storage only | Add traffic analytics and alerts | Designed |
-| Flow log storage `stflowzeon01` keeps shared keys on. Logs only | Shared keys off, and a managed identity | Designed |
-| Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well | Designed |
-| Test machines `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0 | Request quota and use the cheaper burstable size | Designed |
-| One resource group for the hub and both wings | Connectivity subscription for the hub, and a subscription per team | Designed |
-| No key vault, no paid Defender plan (nothing needs a stored secret) | Vault with its own encryption keys, Defender plans | Designed; Defender paid plans off (built) |
+| Basic firewall, on only for proof sessions | Standard or Premium, always on | Built |
+| Firewall on or off is a lab workflow input, default off | Change the firewall in a reviewed pull request, not with a workflow input | Built |
+| Network allow to `AzureCloud` on TCP 443, so Run Command can return | Do not allow the whole `AzureCloud` tag, or put the site filter first. Network rules run before application rules, so an Azure-hosted site bypasses the site filter | Built |
+| Run Command through the firewall, no Bastion, no NAT gateway | Bastion with session recording | Built |
+| Flow logs to storage only | Add traffic analytics and alerts | Built |
+| Flow log storage `stflowzeon01` keeps shared keys on. Logs only | Shared keys off, and a managed identity | Built |
+| Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well | Built |
+| Test machines `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0 | Request quota and use the cheaper burstable size | Built |
+| One resource group for the hub and both wings | Connectivity subscription for the hub, and a subscription per team | Built |
+| No key vault, no paid Defender plan (nothing needs a stored secret) | Vault with its own encryption keys, Defender plans | Built; Defender paid plans off (built) |
 | Log store capped at 0.1 GB a day, 30 days. Logs past the cap are lost | A cap that cannot silently drop audit logs, multi-year retention | Built |
 | Free web app, Basic database and queue, one region, no web application firewall | Zone-redundant paid tiers, private networking, a web application firewall | Built |
 | Backup copies stay in one region | Cross-region copies | Designed |
@@ -49,6 +49,7 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 | Backup soft delete and vault lock off so teardown can finish | Both on | Designed |
 | Restore of a disk not yet tested; one file data role granted by hand | Regular restore tests; access through reviewed groups | Disk designed; role built |
 | Lab plan identities that read app settings can see any value kept there | Keep read access apart from settings that could hold secrets | Built |
+| Backup test machine reaches Azure through its own NAT gateway, filtered by address range only | Route through a central hub firewall with tighter filtering and flow logs | Designed |
 
 ## Questions to expect
 - **Can your pipeline give itself more access?** Yes, within the allowed list, because the condition does not limit where. Review and approval stop it; a company would separate subscriptions.

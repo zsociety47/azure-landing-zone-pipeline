@@ -10,6 +10,9 @@ Diagrams: [phase two](../diagrams/backup-phase-2.md), [both phases](../diagrams/
 - Small temporary virtual machine with a test disk, nothing inbound
 - Backup vault: hourly, own identity, one location, lock off
 - Disk copies in the same region; restored disk must match fingerprints
+- Outbound (decided 31 December): a NAT (network address translation) gateway on the test subnet, no public IP (Internet Protocol) address on the machine, outbound limited to Azure on TCP 443 so Run Command can return results. Claude first picked a public address on the machine; DeepSeek and Gemini picked the gateway. A company would route through a central firewall with tighter filtering
+- To check before building: whether teardown needs a small extra role to detach the gateway and security group, as the network lab did
+- Home (decided 31 December): its own lab, `disk`, so it builds and tears down apart from phase one. Needs its own identity and a platform change. A company would more likely keep backup with each workload, with central policy and monitoring
 - Recovery (decided 26 December): detach the damaged disk, attach the restored disk, check fingerprints. Keep the removed disk until they match, then delete it
 - To check before building: the restored disk is in the same availability zone as the test computer
 - Disk copies (decided 26 December): a new resource group only for the copies, apart from the test disk and phase 1. It cannot be changed once set

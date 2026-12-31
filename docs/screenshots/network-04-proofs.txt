@@ -1,0 +1,32 @@
+verify-network.py with FIREWALL_ENABLED=true, 31 Dec 2026 9:39 AM ET
+01  rg-network-zeon01 exists: PASS
+02  vnet-hub is 10.80.0.0/24: PASS
+03  vnet-records is 10.80.1.0/24: PASS
+04  vnet-reporting is 10.80.2.0/24: PASS
+05  records and reporting peer to the hub only: PASS
+06  AzureFirewallSubnet default outbound access is off: PASS
+07  AzureFirewallManagementSubnet default outbound access is off: PASS
+08  snet-records default outbound access is off: PASS
+09  snet-records-store default outbound access is off: PASS
+10  snet-reporting default outbound access is off: PASS
+11  vm-records has no public IP: PASS
+12  vm-reporting has no public IP: PASS
+13  strecordszeon01 public network access is off: PASS
+14  strecordszeon01 shared keys are off: PASS
+15  stflowzeon01 shared keys are on: PASS
+16  nsg-records allows outbound TCP 443 to Internet: PASS
+17  nsg-records allows outbound TCP 443 to the reporting wing: PASS
+18  nsg-reporting allows outbound TCP 443 to Internet: PASS
+19  nsg-reporting allows outbound TCP 443 to the records wing: PASS
+20  machine network security groups have no inbound allow: PASS
+21  afw-hub is present: PASS
+22  rt-records sends default and reporting via the firewall: PASS
+23  rt-reporting sends default and records via the firewall: PASS
+24  nsg-records denies all inbound traffic from the reporting wing: PASS
+25  nsg-reporting denies all inbound traffic from the records wing: PASS
+26  nsg-records-store allows records, then denies the rest of VirtualNetwork: PASS
+
+verify-network-proofs.py, 31 Dec 2026 9:40 to 9:43 AM ET
+01  records cannot reach reporting, and a deny row exists: PASS
+02  example.com fails and a deny row exists; microsoft.com succeeds: PASS
+03  records store is closed to the internet and reachable privately: PASS

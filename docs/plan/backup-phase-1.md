@@ -1,6 +1,6 @@
 # Backup lab phase 1: one-page plan
 
-Draft, 24 December 2026. Cloud files only. Nothing is built yet. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind; synthetic data only.
+Planned 24 December 2026. Built and proven; still running as of 31 December. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind; synthetic data only.
 
 **Story:** a healthcare company needs records back after someone overwrites or deletes them.
 

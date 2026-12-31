@@ -1,6 +1,6 @@
 # Backup lab phase 1: architecture
 
-**Status, 25 December 2026:** designed, nothing built. Made-up data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
+**Status, 31 December 2026:** built and proven; still running. Made-up data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
 ## In everyday words
 

@@ -1,0 +1,8 @@
+az network watcher flow-log list --location eastus, 31 Dec 2026
+fl-vnet-hub enabled true
+fl-vnet-records enabled true
+fl-vnet-reporting enabled true
+
+stflowzeon01 container insights-logs-flowlogflowevent exists.
+Blob list with the signed-in user failed: no blob data role. No role was granted.
+One flow log file: not readable without granting a role.

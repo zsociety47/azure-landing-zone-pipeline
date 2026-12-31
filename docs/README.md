@@ -2,6 +2,9 @@
 
 | What | File |
 |---|---|
+| The story: built, and for a business | [plan/story.md](plan/story.md) |
+| How the labs fit one landing zone | [diagrams/whole-landing-zone.md](diagrams/whole-landing-zone.md) |
+| Choices a company would make differently | [plan/compromises.md](plan/compromises.md) |
 | Azure landing zone, the whole plan | [plan/landing-zone.md](plan/landing-zone.md) |
 | Build order for the lab series | [plan/build-order.md](plan/build-order.md) |
 | Checklist: what is left | [plan/checklist.md](plan/checklist.md) |

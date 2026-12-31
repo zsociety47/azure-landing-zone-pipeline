@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status, 25 December 2026:** designed, nothing built. Gray exists today, blue is phase 1 (cloud files), purple is phase 2 (disk proof).
+**Status, 31 December 2026:** phase 1 built and proven; phase 2 designed, not built. Gray is the platform, blue is phase 1 (cloud files), purple is phase 2 (disk proof).
 
 ```mermaid
 flowchart TB

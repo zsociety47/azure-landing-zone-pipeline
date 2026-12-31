@@ -50,6 +50,14 @@ Each sale carries its own ID. The database accepts an ID only once, so a repeat 
 
 Left out on purpose: private networking, supplier ordering, extra dashboards, Key Vault.
 
+## AI account teardown fix (decided 28 December, not built)
+
+- Teardown stops purging the deleted AI account (`purge_soft_delete_on_destroy = false`). Azure removes it after 48 hours
+- Each build adds a short random ending to the account name and its custom subdomain, so a rebuild never waits on the held name
+- Check script: `scripts/verify-inventory.py` finds the one AI account in the lab group whose name matches `oai-inventory-zeon01-` plus 4 characters, and fails if there are none or several. It no longer assumes a fixed name
+- Solo lab choice: no extra permission for the pipeline. A company would keep deletes recoverable and have a person approve any permanent purge
+- To check: deleted accounts may count against the regional account limit for 48 hours (not verified)
+
 ## Proof
 
 | You do | Proof |

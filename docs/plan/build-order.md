@@ -1,6 +1,6 @@
 # Azure lab series: build order
 
-Status as of 28 December 2026.
+Status as of 31 December 2026.
 
 **Scenario:** a regional health system buys a group of outpatient clinics and moves them into Azure without exposing patient records or losing control of the bill. No real patient data. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
@@ -21,8 +21,8 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 
 **Done when:** the plan for labs only created things, the cost lab was untouched, and each identity holds only its listed access.
 
-## Step 2. Cost dashboard (BUILT, final proofs left)
-**Status:** applied 24 December. Daily email confirmed by a manual run on 25 December. Email figures match a Cost Management query (25 December); the portal screen is not yet compared by eye. Left: scheduled emails on 26 and 27 December, teardown later.
+## Step 2. Cost dashboard (DONE, torn down 28 December)
+**Status:** proofs saved; emails for 26 to 28 December arrived; torn down 28 December (run 52382830954, verify 4 of 4).
 
 - [x] Weekly panel chosen: query by day, add the days into weeks
 - [x] Read-only cost query approved and run
@@ -45,7 +45,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** overwritten and deleted files come back with matching fingerprints within one hour, the alert fires when uploads stop, the email count matches Azure, and teardown leaves nothing.
 
 ## Step 4. Uptime monitor
-**Status:** designed, not built. One-page plan written, waiting for review. Code lives in this repo under `infra/labs/uptime/`.
+**Status:** proven and torn down. Code lives in this repo under `infra/labs/uptime/`.
 
 - [ ] Check whether the Microsoft.App provider must be registered before the function is created (a platform change approved)
 - [ ] Python 3.13 function on the Flex Consumption plan, checks every 5 minutes, no stored keys
@@ -70,7 +70,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** a sale lowers stock once even if sent twice, a failed sale raises an alert, and the restock email matches the data.
 
 ## Step 6. Networking, then backup phase two
-**Status:** designed on paper.
+**Status:** built and proven 31 December (26 of 26 checks, 3 of 3 proofs); firewall off, teardown left.
 
 - [ ] Hub and spoke: records wing and reporting wing
 - [ ] Basic Azure Firewall, on only for proof sessions, torn down after each
