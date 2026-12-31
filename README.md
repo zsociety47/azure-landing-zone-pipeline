@@ -15,8 +15,8 @@ Not recorded yet.
 - **What it is:** a scaled-down Azure landing zone for a healthcare migration story: a made-up health system moves newly bought clinics into Azure (designed with HIPAA, the Health Insurance Portability and Accountability Act, safeguards in mind; sample data only), written in Terraform and delivered through GitHub Actions with OpenID Connect (OIDC), so no secrets are stored.
 - **What's automated:** the shared platform owns logging, budget, policy and identity, and it vends each lab a resource group with identities and the access that lab asked for. Labs deploy only their own resources on top of it.
 - **Why it's secure:** GitHub proves who it is with OpenID Connect. No secrets are stored. The alert address is not in the repository.
-- **Status, 25 December 2026:** the cost lab is applied again, with a daily cost email. Still to prove: a match against Azure Cost analysis and two scheduled emails. The result below describes the first build.
-- **Result:** stages 1, 2 and 3 are applied. The platform budget stays at $25. The cost lab was built, checked, and torn down. `python3 scripts/verify-labs.py` printed 11 of 11 PASS while the lab was up. A manual Logic App run succeeded and the cost email arrived. An action-group Budget sample failed, and `alert-logic-cost-failed` fired. After destroy, `lab-teardown` ran the four teardown checks and they printed PASS. There is one clean build-and-destroy run so far. The nightly schedule is still off. The cost lab is currently torn down. The real budget has not fired. The budget alert email (`step-09d`) is still to be captured.
+- **Status, 31 December 2026:** the platform is built. Cost dashboard, uptime monitor and inventory tracker were proven and torn down. File backup is proven and still running. The network lab is built and proven, with its firewall off. Disk restore is designed, not built.
+- **The story:** the business problem, how each lab solves it, and how I would build it for a business: [docs/plan/story.md](docs/plan/story.md).
 
 Part of [Cloud Projects](https://github.com/zsociety47/cloud-projects). Technical details are in [Technical findings](#technical-findings) at the bottom.
 
@@ -147,7 +147,11 @@ The rest of Automated setup is upcoming: sign in, init, plan, apply, verify, and
 
 ## Architecture
 
-Upcoming. The design picture is linked at the top. The live diagram and the "How to read this diagram" key are not written yet.
+- [How the labs fit one landing zone](docs/diagrams/whole-landing-zone.md), as built and for a business
+- [The story, lab by lab](docs/plan/story.md)
+- [Choices a company would make differently](docs/plan/compromises.md)
+
+The design picture near the top is from 14 December and shows only the early stages.
 
 ## Layers
 
@@ -156,7 +160,7 @@ Upcoming. The design picture is linked at the top. The live diagram and the "How
 | 0 Bootstrap | Terraform state storage (Entra ID sign-in only, delete lock added in stage 4), platform pipeline identity with limited role-granting rights | Kept between sessions, near-zero cost |
 | 1 Platform | Read-only plan identity, nightly teardown identity, lab state account, Log Analytics workspace, activity-log export and role/policy change alert, subscription budget and email alerts, Azure Policy (region, public network access, lab-group tags; Audit first), Microsoft Defender for Cloud free tier | Applied first, destroyed last |
 | 2 Vending | Per lab: resource group, runtime, plan and apply managed identities (plan and apply wait for approval), its own state container, read roles the lab requests, budget link to the lab's alert receiver | One module call per lab |
-| 3 Workloads | Each lab repo's own resources (first: Cost Dashboard) | Applied, recorded, destroyed per session |
+| 3 Workloads | Each lab's own resources (`infra/labs/`): cost, uptime, inventory, backup, network | Applied, proven, then destroyed |
 
 ## Stages
 
@@ -165,9 +169,9 @@ Upcoming. The design picture is linked at the top. The live diagram and the "How
 | 1 | By hand: platform group, lab state storage, identities, roles, teardown role | applied |
 | 2 | Pipeline, GitHub Actions on main: management folder (log workspace, activity log diagnostic setting, email action group, four activity log alerts, $25 budget) | applied and verified |
 | 3 | Audit policies (region, public network access) and the lab-group tag rule | applied and verified; tag rule is Deny, the other three Audit |
-| 4 | One test lab, teardown test, delete lock | cost lab applied, verified, and torn down; one clean build-and-destroy run; nightly schedule off; delete lock not started |
+| 4 | First lab, teardown test, delete lock | cost lab applied, verified and torn down; delete lock on the state group added by hand 28 December; nightly schedule off |
 
-After these come the connectivity hub, operations, and a Bicep port, none started.
+After these: the network lab (hub and two spokes) is built and proven. Disk restore and a Bicep port are not built.
 
 ## Stage 3
 

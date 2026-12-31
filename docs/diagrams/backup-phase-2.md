@@ -14,6 +14,8 @@ copies["Disk copies<br/>own resource group, same region"]
 alert["Email when a backup job fails"]
 logs[("Central log store")]
 mac -->|Run Command through Azure| vm
+nat["NAT gateway<br/>outbound to Azure only<br/>solo lab: company would use a central firewall"]
+vm -->|port 443| nat
 vm -->|backup| vault
 vault --> copies
 vault -->|restore, goal within one hour| restored
@@ -23,3 +25,5 @@ vault -->|logs, linked by the platform| logs
 ```
 
 Teardown: stop the backup, delete its copies, remove the restored disk, then destroy.
+
+Solo lab choices shown here (cost or teardown), and what a company would do instead: [compromises](../plan/compromises.md).

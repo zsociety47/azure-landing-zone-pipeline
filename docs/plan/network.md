@@ -1,6 +1,6 @@
 # Azure landing zone network: the plan
 
-26 December 2026. Draft design on paper; nothing built.
+Designed 26 December 2026. Built and proven 31 December 2026 (26 of 26 checks, 3 of 3 proofs). Firewall now off; not torn down.
 
 A health system brings acquired clinics into Azure. Made-up data, designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 

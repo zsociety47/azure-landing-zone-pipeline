@@ -1,6 +1,6 @@
 # Uptime monitor: one-page plan
 
-Status, 25 December 2026: designed, not built. The platform has already made the lab's resource group and identity.
+Status, 31 December 2026: proven and torn down.
 
 **Claim:** when the patient site goes down, staff hear about it from the monitor before a patient calls.
 

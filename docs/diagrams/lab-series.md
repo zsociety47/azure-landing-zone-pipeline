@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status, 25 December 2026:** the landing zone is built. The cost lab is applied, with final proofs left. Backup, uptime, inventory and network are designs. This is a scaled-down model on one subscription.
+**Status, 31 December 2026:** the landing zone is built. Cost, uptime and inventory were proven and torn down. File backup is proven and running. The network lab is built and proven. Disk restore is designed, not built. This is a scaled-down model on one subscription.
 
 The platform is like an office building: a room for each team, keys, house rules, a logbook and a cleanup crew. Each lab is a team in one of those rooms.
 
@@ -21,11 +21,11 @@ subgraph P["1. Landing zone: the platform (built)"]
   E["Email, alerts, budget"]
   F["Approval to build, cleanup after"]
 end
-P --> C2["2. Cost dashboard (applied)<br/>Where the money goes"]
-P --> C3["3. Backup (next)<br/>Get records back"]
-P --> C4["4. Uptime monitor (designed)<br/>Know the patient site is down"]
-P --> C5["5. Inventory tracker (designed)<br/>Clinic supplies"]
-P --> C6["6. Network (designed)<br/>Keep records separate"]
+P --> C2["2. Cost dashboard (proven)<br/>Where the money goes"]
+P --> C3["3. Backup (files proven)<br/>Get records back"]
+P --> C4["4. Uptime monitor (proven)<br/>Know the patient site is down"]
+P --> C5["5. Inventory tracker (proven)<br/>Clinic supplies"]
+P --> C6["6. Network (proven)<br/>Keep records separate"]
 classDef platform fill:#e5e7eb,stroke:#4b5563,color:#111
 classDef lab fill:#dbeafe,stroke:#1d4ed8,color:#111
 classDef todo fill:#ffedd5,stroke:#c2410c,color:#111
@@ -57,12 +57,7 @@ classDef phase2 fill:#ede9fe,stroke:#6d28d9,color:#111
 class a1,a2,a3,b1,b2,b3,c1,c2,c3,d1,d2,d3,d4 lab
 ```
 
-## Platform work still ahead
+## Still ahead
 
-- Inventory: switch on the queue and AI services, and allow their permissions.
-- Backup: link its storage logs to the shared workspace, and allow its email connection.
-- Later: the backup service (disk phase) and a private network per lab.
-
-## Network decisions
-
-Each lab gets its own private address range, no public addresses on machines, and nothing comes in by default. The central firewall stays off until the network stage. Still to decide: address ranges, subnets, which services go private, and how long the firewall runs.
+- Disk restore (backup phase two): designed, not built.
+- Teardown of the file backup and network labs.

@@ -39,7 +39,7 @@ Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown w
 ## Close out backup and cost
 - [ ] Screenshots while the labs are up
 - [ ] Backup: remove the by-hand data role, switch off the log link, then tear down
-- [ ] Cost: tear down when decided
+- [x] Cost: teardown (28 December, run 52382830954, verify 4 of 4; only the three identities remain)
 
 ## Later
 - [x] Inventory platform change: queue and AI permissions, database admin identity, services switched on, verify scripts pass (26 December)
@@ -48,7 +48,7 @@ Updated 28 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Inventory: teardown (verify 5 of 5 on 28 December; Smart Detection removed by hand)
 - [ ] Inventory tracker: add it to the uptime monitor
 - [ ] Network (hub and spoke) and backup phase 2
-- [ ] Delete lock on the state group
+- [x] Delete lock on the state group (added by hand, 28 December)
 - [ ] README-only repo per lab
 - [ ] Videos and LinkedIn posts
 - [ ] Bring the two backup explainer documents up to date

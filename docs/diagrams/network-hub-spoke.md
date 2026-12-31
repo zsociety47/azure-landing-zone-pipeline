@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status:** draft design, nothing built. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other directly. An acquired clinic would be added as another wing. Run Command reaches the test machines only through the firewall, during proof sessions.
+**Status:** built and proven 31 December 2026; the firewall is off between proof sessions. A front security desk (the hub) and separate locked wings (the spokes), all in one resource group. The records wing and the reporting wing never talk to each other.
 
 ```mermaid
 flowchart TB
