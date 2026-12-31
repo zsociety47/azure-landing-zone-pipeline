@@ -65,6 +65,11 @@ jobs:
           terraform -chdir=infra/labs/network init -backend=false -input=false
           terraform -chdir=infra/labs/network validate
 
+      - name: Validate disk lab
+        run: |
+          terraform -chdir=infra/labs/disk init -backend=false -input=false
+          terraform -chdir=infra/labs/disk validate
+
       - name: Python tests
         run: python3 -m unittest discover -s scripts/tests
 

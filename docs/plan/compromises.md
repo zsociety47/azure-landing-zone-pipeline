@@ -23,6 +23,7 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 | Flow log storage `stflowzeon01` keeps shared keys on. Logs only | Shared keys off, and a managed identity | Built |
 | Machine network security groups allow outbound TCP 443 so the firewall can log the deny | Deny that traffic on the network security group as well | Built |
 | Test machines `Standard_D2as_v4`, chosen because East US quota for the cheaper burstable size is 0 | Request quota and use the cheaper burstable size | Built |
+| Disk test machine `Standard_D2als_v6`, chosen because cheaper burstable sizes are blocked for this subscription or have family quota 0 | Request quota and use the cheaper burstable size | Designed |
 | One resource group for the hub and both wings | Connectivity subscription for the hub, and a subscription per team | Built |
 | No key vault, no paid Defender plan (nothing needs a stored secret) | Vault with its own encryption keys, Defender plans | Built; Defender paid plans off (built) |
 | Log store capped at 0.1 GB a day, 30 days. Logs past the cap are lost | A cap that cannot silently drop audit logs, multi-year retention | Built |
@@ -49,7 +50,7 @@ Built means it has been applied in Azure. Designed means it is on paper only.
 | Backup soft delete and vault lock off so teardown can finish | Both on | Designed |
 | Restore of a disk not yet tested; one file data role granted by hand | Regular restore tests; access through reviewed groups | Disk designed; role built |
 | Lab plan identities that read app settings can see any value kept there | Keep read access apart from settings that could hold secrets | Built |
-| Backup test machine reaches Azure through its own NAT gateway, filtered by address range only | Route through a central hub firewall with tighter filtering and flow logs | Designed |
+| Backup test machine reaches Azure through its own NAT gateway, filtered to AzureCloud on TCP 443 | Route through a central hub firewall with tighter filtering and flow logs | Designed |
 
 ## Questions to expect
 - **Can your pipeline give itself more access?** Yes, within the allowed list, because the condition does not limit where. Review and approval stop it; a company would separate subscriptions.

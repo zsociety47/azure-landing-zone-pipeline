@@ -290,6 +290,40 @@ def main(argv):
         check(10, "no machines remain in the network group",
               machines == [] or machine_names == [], machine_names or "list unreadable")
 
+    if lab == "disk":
+        copies_name = f"rg-diskcopies-{SUFFIX}"
+        vault = az("dataprotection", "backup-vault", "show", "-g", group_name, "-v", "bvault-disk")
+        check(5, "bvault-disk is gone", vault is None, "still present")
+
+        machine = az("vm", "show", "-g", group_name, "-n", "vm-disk")
+        check(6, "vm-disk is gone", machine is None, "still present")
+
+        nat = az("network", "nat", "gateway", "show", "-g", group_name, "-n", "ng-disk")
+        check(7, "ng-disk is gone", nat is None, "still present")
+
+        public_ips = az("network", "public-ip", "list", "-g", group_name)
+        pip_names = sorted(item.get("name") for item in (public_ips or []) if item.get("name"))
+        check(8, "no public IPs remain in the disk group",
+              public_ips == [] or pip_names == [], pip_names or "list unreadable")
+
+        copies = az("group", "show", "-n", copies_name) or {}
+        check(9, f"{copies_name} still exists", copies.get("name") == copies_name, copies.get("name"))
+
+        copies_resources = az("resource", "list", "-g", copies_name)
+        leftover = sorted(
+            item.get("name") for item in (copies_resources or []) if item.get("name")
+        )
+        check(10, f"{copies_name} holds no leftover copies",
+              copies_resources == [] or leftover == [], leftover or "list unreadable")
+
+        restored = az("disk", "show", "-g", group_name, "-n", "disk-restored")
+        check(11, "disk-restored is gone", restored is None, "still present")
+
+        machines = az("vm", "list", "-g", group_name)
+        machine_names = sorted(item.get("name") for item in (machines or []) if item.get("name"))
+        check(12, "no machines remain in the disk group",
+              machines == [] or machine_names == [], machine_names or "list unreadable")
+
     return 1 if failed else 0
 
 

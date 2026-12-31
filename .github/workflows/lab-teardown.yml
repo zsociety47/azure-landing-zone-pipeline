@@ -156,6 +156,20 @@ jobs:
           done < "$RUNNER_TEMP/teardown-addresses.txt"
           rm -f "$RUNNER_TEMP/teardown-addresses.txt"
 
+      - name: Azure login for disk cleanup
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy' && matrix.lab == 'disk'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_TEARDOWN_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Stop disk backup and remove copies
+        if: steps.folder.outputs.present == 'true' && env.MODE == 'destroy' && matrix.lab == 'disk'
+        run: |
+          set -euo pipefail
+          python3 scripts/teardown-disk.py
+
       - name: Plan destroy
         if: steps.folder.outputs.present == 'true'
         working-directory: infra/labs/${{ matrix.lab }}
