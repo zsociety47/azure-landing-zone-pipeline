@@ -109,6 +109,7 @@ variable "labs" {
     sql_admin           = optional(bool, false)
     network_teardown    = optional(bool, false)
     copies_group        = optional(bool, false)
+    disk_backup_roles   = optional(bool, false)
   }))
   default = {}
 }
