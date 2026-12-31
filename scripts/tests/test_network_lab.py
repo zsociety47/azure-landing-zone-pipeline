@@ -138,8 +138,8 @@ class NetworkLabTest(unittest.TestCase):
         self.assertTrue(LABS["labs"]["network"]["network_teardown"])
         self.assertIn('name        = "Lab Network Teardown (${var.name_suffix})"', PLATFORM_ROLES)
         self.assertIn("Microsoft.Network/virtualNetworks/subnets/write", PLATFORM_ROLES)
-        self.assertNotIn("networkSecurityGroups/join", PLATFORM_ROLES)
-        self.assertNotIn("routeTables/join", PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/networkSecurityGroups/join/action", PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/routeTables/join/action", PLATFORM_ROLES)
 
     def test_lab_workflow_passes_firewall_only_for_network(self):
         self.assertIn("firewall:", LAB_WORKFLOW)

@@ -143,10 +143,14 @@ resource "azurerm_role_definition" "platform_links" {
   assignable_scopes = [data.azurerm_subscription.current.id]
 }
 
-# One action: update a subnet, which is how a network security group or
-# route table is detached. Destroy needs it. Assigned on the network lab
-# group only, and only when that lab sets network_teardown. Lab Teardown
-# stays read and delete. Join actions are added only if a real destroy asks.
+# Update a subnet, and join a network security group and a route table.
+# Destroy needs all three. Assigned on the network lab group only, and
+# only when that lab sets network_teardown. Lab Teardown stays read and
+# delete. The 31 December destroy detached the store subnet, which held
+# only a network security group, then failed on both spoke subnets, which
+# still held a network security group and a route table. Microsoft lists
+# join/action as the permission to join those two resources, so those
+# two actions are added after that destroy asked for them.
 resource "azurerm_role_definition" "network_teardown" {
   name        = "Lab Network Teardown (${var.name_suffix})"
   scope       = data.azurerm_subscription.current.id
@@ -155,6 +159,8 @@ resource "azurerm_role_definition" "network_teardown" {
   permissions {
     actions = [
       "Microsoft.Network/virtualNetworks/subnets/write",
+      "Microsoft.Network/networkSecurityGroups/join/action",
+      "Microsoft.Network/routeTables/join/action",
     ]
   }
 
