@@ -1,6 +1,6 @@
 # Azure backup phase two: the plan
 
-26 December 2026. Designed on paper. Stage 2 of the disk lab setup is in a pull request; nothing in phase 2 is applied.
+26 December 2026. Designed on paper. Stage 2 of the disk lab setup is applied. Stage 3 lab code is in a pull request. Disk restore stays designed until proven. Nothing in the disk lab itself is applied.
 
 Phase 1 protects cloud files. Phase 2 proves a computer's disk can be brought back after an overwrite or a delete. Made-up data, designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 

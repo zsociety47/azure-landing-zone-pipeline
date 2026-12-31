@@ -92,6 +92,12 @@ variable "network_firewall_logs_enabled" {
   default     = false
 }
 
+variable "disk_vault_logs_enabled" {
+  description = "Send disk backup vault logs to the platform workspace. False until the vault exists and Zeon turns the switch on."
+  type        = bool
+  default     = false
+}
+
 variable "tag_policy_effect" {
   description = "Effect for the lab resource group tag rule. The other policies stay Audit."
   type        = string

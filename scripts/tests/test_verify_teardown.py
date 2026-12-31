@@ -394,5 +394,75 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
         self.assertNotIn("subscription", output)
 
 
+def disk_clean_az(*args):
+    if args[:2] == ("account", "show"):
+        return {"id": "example"}
+    if args[:2] == ("group", "show"):
+        name = args[args.index("-n") + 1] if "-n" in args else ""
+        if name == "rg-diskcopies-zeon01":
+            return {"name": "rg-diskcopies-zeon01"}
+        return {
+            "name": "rg-disk-zeon01",
+            "tags": {
+                "owner": "zeon",
+                "project": "azure-landing-zone-pipeline",
+                "expires-on": "2027-01-31",
+            },
+        }
+    if args[:2] == ("resource", "list"):
+        group = args[args.index("-g") + 1] if "-g" in args else ""
+        if group == "rg-diskcopies-zeon01":
+            return []
+        return [
+            {"name": "id-plan-disk"},
+            {"name": "id-workload-disk"},
+            {"name": "uami-disk"},
+        ]
+    if args[:3] == ("storage", "container-rm", "show"):
+        return {"name": "lab-disk"}
+    if args[:3] == ("storage", "blob", "show"):
+        return {"name": "landing-zone-disk.tfstate"}
+    if args[:3] == ("dataprotection", "backup-vault", "show"):
+        return None
+    if args[:2] == ("vm", "show"):
+        return None
+    if args[:3] == ("network", "nat", "gateway"):
+        return None
+    if args[:3] == ("network", "public-ip", "list"):
+        return []
+    if args[:2] == ("disk", "show"):
+        return None
+    if args[:2] == ("vm", "list"):
+        return []
+    return {"name": "present"}
+
+
+class VerifyDiskTeardownTest(unittest.TestCase):
+    def test_clean_disk_teardown_passes(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=disk_clean_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "disk"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("05  bvault-disk is gone: PASS", output)
+        self.assertIn("09  rg-diskcopies-zeon01 still exists: PASS", output)
+        self.assertIn("10  rg-diskcopies-zeon01 holds no leftover copies: PASS", output)
+        self.assertIn("11  disk-restored is gone: PASS", output)
+
+    def test_leftover_copies_fail(self):
+        def fake_az(*args):
+            if args[:2] == ("resource", "list") and "-g" in args and args[args.index("-g") + 1] == "rg-diskcopies-zeon01":
+                return [{"name": "snap-leftover"}]
+            return disk_clean_az(*args)
+
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "disk"])
+        output = buf.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("10  rg-diskcopies-zeon01 holds no leftover copies: FAIL", output)
+        self.assertIn("snap-leftover", output)
+
+
 if __name__ == "__main__":
     unittest.main()
