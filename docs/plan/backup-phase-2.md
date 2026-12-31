@@ -17,6 +17,7 @@ Diagrams: [phase two](../diagrams/backup-phase-2.md), [both phases](../diagrams/
 - To check before building: the restored disk is in the same availability zone as the test computer
 - Disk copies (decided 26 December): a new resource group only for the copies, apart from the test disk and phase 1. It cannot be changed once set
 - Backup roles (decided 26 December): the pipeline grants the three disk backup roles to the vault's software identity, never to people. They are first added to its allowed list, applied by hand
+- Who grants the vault roles (decided 31 December, option B): the labs pipeline grants Disk Backup Reader, Disk Snapshot Contributor, and Disk Restore Operator to the vault identity in a second approved run. Those three roles go on the labs allow-list only. The platform identity list does not change. Claude and DeepSeek picked B. Gemini picked A, a limited role-granting right for the disk identity. Corner cut: three steps run by hand-approved pipeline runs. A company would automate them as one approved workflow
 - Vault logs (decided 26 December): the platform code connects them to the central log store through a switch, off by default, as in phase 1
 - Turning on the service (decided 26 December): one approved command, run once by hand, registers the backup service. Free, stays on after teardown, not run yet
 - Soft delete (decided 26 December): off for this test vault so teardown can finish the same day; a real health system keeps it on. Check at first build that Azure accepts it; if not, remove the vault 14 days later

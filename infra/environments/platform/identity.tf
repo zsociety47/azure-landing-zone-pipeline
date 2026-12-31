@@ -11,6 +11,12 @@ data "azurerm_role_definition" "grantable" {
   scope    = data.azurerm_subscription.current.id
 }
 
+data "azurerm_role_definition" "labs_grantable" {
+  for_each = local.labs_only_grantable_role_names
+  name     = each.value
+  scope    = data.azurerm_subscription.current.id
+}
+
 locals {
   grantable_role_guids = concat(
     [for role in data.azurerm_role_definition.grantable : basename(role.role_definition_id)],
@@ -42,13 +48,15 @@ AND
 )
 EOT
   # id-labs may also grant the callback URL role, the platform links role,
-  # the app settings read role, and the network teardown role. id-platform may not.
+  # the app settings read role, the network teardown role, and the three
+  # disk backup roles. id-platform may not.
   labs_grantable_role_guids = concat(
     local.grantable_role_guids,
     [basename(azurerm_role_definition.callback_url.role_definition_resource_id)],
     [basename(azurerm_role_definition.platform_links.role_definition_resource_id)],
     [basename(azurerm_role_definition.app_settings_read.role_definition_resource_id)],
     [basename(azurerm_role_definition.network_teardown.role_definition_resource_id)],
+    [for role in data.azurerm_role_definition.labs_grantable : basename(role.role_definition_id)],
   )
   labs_grant_condition = <<-EOT
 (

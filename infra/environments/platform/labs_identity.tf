@@ -2,7 +2,7 @@
 # from the labs-apply environment, which waits for approval. Applied by
 # hand with this root. Its grant condition is the id-platform list plus
 # the callback URL role, the platform links role, the app settings
-# read role, and the network teardown role.
+# read role, the network teardown role, and the three disk backup roles.
 
 resource "azurerm_user_assigned_identity" "labs" {
   name                = "id-labs"
