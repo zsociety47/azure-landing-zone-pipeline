@@ -5,6 +5,10 @@ Run from the Mac with Azure CLI signed in. Uses Run Command. No inbound
 access and no new roles. Prints each step. Fails closed. --dry-run reads
 Azure and changes nothing.
 
+vm-disk uses the NVMe controller. LUN 0 is /dev/disk/azure/data/by-lun/0,
+not /dev/disk/azure/scsi1/lun0. The script refuses to format unless that
+device is 4 GB, has no partitions, is not mounted, and is not the OS disk.
+
 Always ends by detaching disk-restored and reattaching disk-data, also
 after a failure, so teardown and Terraform still work. Only one restored
 disk may exist, named disk-restored.
@@ -19,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime
 
 SUFFIX = "zeon01"
 GROUP = f"rg-disk-{SUFFIX}"
@@ -30,11 +35,15 @@ INSTANCE = "backup-disk-data"
 POLICY = "policy-disk-hourly"
 RULE = "BackupIntervals"
 MOUNT = "/mnt/disk-data"
+LUN_PATH = "/dev/disk/azure/data/by-lun/0"
+OS_PATH = "/dev/disk/azure/os"
 FINGERPRINTS = pathlib.Path(__file__).resolve().parent.parent / "docs" / "proofs" / "disk-restore-fingerprints.json"
 READ_TIMEOUT = 60
 RUN_TIMEOUT = 300
 BACKUP_TIMEOUT = 1800
 RESTORE_TIMEOUT = 1800
+DONE = ("Completed", "CompletedWithWarnings")
+FAILED = ("Failed", "Cancelled")
 
 KEEP = "keep.txt"
 OVERWRITE = "overwrite.txt"
@@ -98,9 +107,9 @@ def sha256_text(text):
 
 def expected_fingerprints():
     return {
-        KEEP: sha256_text(KEEP_BODY),
-        OVERWRITE: sha256_text(OVERWRITE_BODY),
-        DELETE: sha256_text(DELETE_BODY),
+        KEEP: sha256_text(KEEP_BODY + "\n"),
+        OVERWRITE: sha256_text(OVERWRITE_BODY + "\n"),
+        DELETE: sha256_text(DELETE_BODY + "\n"),
     }
 
 
@@ -143,32 +152,160 @@ def protection_state(instance):
     )
 
 
+def job_props(job):
+    return (job or {}).get("properties") or job or {}
+
+
+def job_id_of(job):
+    props = job_props(job)
+    for key in ("jobId", "job_id"):
+        if props.get(key):
+            return str(props[key])
+        if (job or {}).get(key):
+            return str(job[key])
+    name = (job or {}).get("name")
+    return str(name) if name else None
+
+
 def job_status(job):
-    props = (job or {}).get("properties") or job or {}
+    props = job_props(job)
     return props.get("status") or (job or {}).get("status")
 
 
-def wait_for_jobs(before_ids, timeout):
+def job_operation(job):
+    props = job_props(job)
+    return props.get("operation") or (job or {}).get("operation") or ""
+
+
+def job_category(job):
+    props = job_props(job)
+    return props.get("operationCategory") or (job or {}).get("operationCategory") or ""
+
+
+def job_user_triggered(job):
+    props = job_props(job)
+    if "isUserTriggered" in props:
+        return props.get("isUserTriggered")
+    return (job or {}).get("isUserTriggered")
+
+
+def is_ondemand_backup(job):
+    """True for the ad-hoc backup. A scheduled hourly backup does not count."""
+    operation = job_operation(job)
+    if operation == "ScheduledBackup":
+        return False
+    if job_user_triggered(job) is False:
+        return False
+    if operation == "OnDemandBackup":
+        return True
+    return operation == "Backup" and job_user_triggered(job) is True
+
+
+def is_restore_job(job):
+    operation = job_operation(job)
+    return operation == "Restore" or operation.startswith("Restore") or job_category(job) == "Restore"
+
+
+def list_jobs():
+    jobs = az("dataprotection", "job", "list", "-g", GROUP, "-v", VAULT)
+    return jobs if isinstance(jobs, list) else []
+
+
+def find_job(job_id):
+    if not job_id:
+        return None
+    shown = az(
+        "dataprotection", "job", "show",
+        "-g", GROUP, "-v", VAULT, "--job-id", job_id,
+    )
+    if shown:
+        return shown
+    for job in list_jobs():
+        if job_id_of(job) == job_id:
+            return job
+    return None
+
+
+def new_job_id(before_ids, kind):
+    """The one new job of this kind. A scheduled hourly backup cannot match."""
+    matches = []
+    for job in list_jobs():
+        ident = job_id_of(job)
+        if not ident or ident in before_ids:
+            continue
+        if kind == "backup" and not is_ondemand_backup(job):
+            continue
+        if kind == "restore" and not is_restore_job(job):
+            continue
+        matches.append(job)
+    if len(matches) != 1:
+        return None
+    return job_id_of(matches[0])
+
+
+def wait_for_new_job_id(before_ids, kind, timeout=120):
+    """Wait until the triggered job appears. Other jobs do not count."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        jobs = az("dataprotection", "job", "list", "-g", GROUP, "-v", VAULT) or []
-        new_jobs = [job for job in jobs if (job.get("name") or job.get("id")) not in before_ids]
-        if new_jobs:
-            statuses = [job_status(job) for job in new_jobs]
-            if any(status in ("Failed", "Cancelled") for status in statuses):
-                return False, statuses
-            if statuses and all(status in ("Completed", "CompletedWithWarnings") for status in statuses):
-                return True, statuses
+        ident = new_job_id(before_ids, kind)
+        if ident:
+            return ident
+        time.sleep(5)
+    return None
+
+
+def wait_for_job(job_id, timeout):
+    """Wait until this job ID finishes. Other jobs, including hourly backups, do not count."""
+    if not job_id:
+        return False, "missing job id"
+    deadline = time.time() + timeout
+    last = "missing"
+    while time.time() < deadline:
+        job = find_job(job_id)
+        last = job_status(job) or "missing"
+        if last in FAILED:
+            return False, last
+        if last in DONE:
+            return True, last
         time.sleep(15)
-    return False, ["timeout"]
+    return False, last or "timeout"
 
 
-def job_ids():
-    jobs = az("dataprotection", "job", "list", "-g", GROUP, "-v", VAULT) or []
-    return {(job.get("name") or job.get("id")) for job in jobs if job.get("name") or job.get("id")}
+def parse_time(value):
+    text = (value or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    if "." in text:
+        head, rest = text.split(".", 1)
+        frac = ""
+        zone = ""
+        for index, char in enumerate(rest):
+            if char.isdigit():
+                frac += char
+            else:
+                zone = rest[index:]
+                break
+        text = f"{head}.{(frac + '000000')[:6]}{zone}"
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
 
 
-def latest_recovery_point():
+def recovery_point_time(point):
+    props = (point or {}).get("properties") or point or {}
+    return props.get("recoveryPointTime") or ""
+
+
+def recovery_point_id(point):
+    props = (point or {}).get("properties") or point or {}
+    return props.get("recoveryPointId") or (point or {}).get("name")
+
+
+def recovery_point_after(written_at):
+    """Latest recovery point whose time is newer than the file write."""
     points = az(
         "dataprotection", "recovery-point", "list",
         "--backup-instance-name", INSTANCE,
@@ -176,15 +313,17 @@ def latest_recovery_point():
     )
     if not isinstance(points, list) or not points:
         return None
-    def stamp(item):
-        props = item.get("properties") or item
-        return props.get("recoveryPointTime") or ""
-    return sorted(points, key=stamp)[-1]
-
-
-def recovery_point_id(point):
-    props = (point or {}).get("properties") or point or {}
-    return props.get("recoveryPointId") or (point or {}).get("name")
+    written = parse_time(written_at)
+    if written is None:
+        return None
+    newer = []
+    for point in points:
+        stamped = parse_time(recovery_point_time(point))
+        if stamped is not None and stamped > written:
+            newer.append(point)
+    if not newer:
+        return None
+    return sorted(newer, key=lambda point: parse_time(recovery_point_time(point)))[-1]
 
 
 def zones_of(resource):
@@ -200,27 +339,43 @@ def write_fingerprints(payload):
     mac_copy.write_text(json.dumps(payload, indent=2) + "\n")
 
 
+DISK_GUARD = f"""
+LUN="{LUN_PATH}"
+OSLINK="{OS_PATH}"
+if [ ! -e "$LUN" ]; then echo MISSING_DISK; exit 1; fi
+DEV=$(readlink -f "$LUN")
+OSDEV=$(readlink -f "$OSLINK")
+if [ -z "$DEV" ] || [ ! -b "$DEV" ]; then echo MISSING_DISK; exit 1; fi
+if [ "$DEV" = "$OSDEV" ]; then echo IS_OS_DISK; exit 1; fi
+SIZE=$(lsblk -ndo SIZE "$DEV" | tr -d ' ')
+if [ "$SIZE" != "4G" ]; then echo "BAD_SIZE $SIZE"; exit 1; fi
+PARTS=$(lsblk -nr -o TYPE "$DEV" | awk '$1=="part"' | wc -l | tr -d ' ')
+if [ "$PARTS" != "0" ]; then echo HAS_PARTITIONS; exit 1; fi
+MOUNTED=$(lsblk -ndo MOUNTPOINT "$DEV" | tr -d ' ')
+if [ -n "$MOUNTED" ] && [ "$MOUNTED" != "{MOUNT}" ]; then echo "MOUNTED_ELSEWHERE $MOUNTED"; exit 1; fi
+"""
+
 MOUNT_AND_WRITE = f"""
 set -euo pipefail
-DEV=/dev/disk/azure/scsi1/lun0
-if [ ! -b "$DEV" ]; then echo MISSING_DISK; exit 1; fi
+{DISK_GUARD}
 sudo mkdir -p {MOUNT}
 if ! sudo blkid "$DEV" >/dev/null 2>&1; then
+  if [ -n "$MOUNTED" ]; then echo MOUNTED; exit 1; fi
   sudo mkfs.ext4 -F "$DEV"
 fi
 if ! mountpoint -q {MOUNT}; then
   sudo mount "$DEV" {MOUNT}
 fi
-printf '%s\n' '{KEEP_BODY}' | sudo tee {MOUNT}/{KEEP} >/dev/null
-printf '%s\n' '{OVERWRITE_BODY}' | sudo tee {MOUNT}/{OVERWRITE} >/dev/null
-printf '%s\n' '{DELETE_BODY}' | sudo tee {MOUNT}/{DELETE} >/dev/null
+printf '%s\\n' '{KEEP_BODY}' | sudo tee {MOUNT}/{KEEP} >/dev/null
+printf '%s\\n' '{OVERWRITE_BODY}' | sudo tee {MOUNT}/{OVERWRITE} >/dev/null
+printf '%s\\n' '{DELETE_BODY}' | sudo tee {MOUNT}/{DELETE} >/dev/null
 sync
 sudo sha256sum {MOUNT}/{KEEP} {MOUNT}/{OVERWRITE} {MOUNT}/{DELETE}
 """
 
 DAMAGE = f"""
 set -euo pipefail
-printf '%s\n' '{OVERWRITE_AFTER}' | sudo tee {MOUNT}/{OVERWRITE} >/dev/null
+printf '%s\\n' '{OVERWRITE_AFTER}' | sudo tee {MOUNT}/{OVERWRITE} >/dev/null
 sudo rm -f {MOUNT}/{DELETE}
 sync
 sudo sha256sum {MOUNT}/{KEEP} {MOUNT}/{OVERWRITE}
@@ -230,8 +385,7 @@ echo DELETED
 
 READ_HASHES = f"""
 set -euo pipefail
-DEV=/dev/disk/azure/scsi1/lun0
-if [ ! -b "$DEV" ]; then echo MISSING_DISK; exit 1; fi
+{DISK_GUARD}
 sudo mkdir -p {MOUNT}
 if ! mountpoint -q {MOUNT}; then
   sudo mount "$DEV" {MOUNT}
@@ -319,9 +473,9 @@ def dry_run():
         return code
     step(2, "dry-run: would mount disk-data and write made-up files")
     step(3, "dry-run: would save SHA-256 fingerprints on the Mac and in the repo")
-    step(4, "dry-run: would take an on-demand backup and wait")
+    step(4, "dry-run: would take an on-demand backup and wait for that job")
     step(5, "dry-run: would overwrite overwrite.txt and delete delete.txt")
-    step(6, "dry-run: would restore that recovery point to disk-restored")
+    step(6, "dry-run: would restore that recovery point to disk-restored and wait for that job")
     step(7, "dry-run: would attach disk-restored and compare fingerprints")
     step(8, "dry-run: would detach disk-restored and reattach disk-data")
     print("dry-run: changed nothing")
@@ -341,28 +495,32 @@ def live_run():
         hashes = parse_hashes(run_command(MOUNT_AND_WRITE))
         want = expected_fingerprints()
         cleanup_needed = True
+        written_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if hashes != want:
             return fail(f"guest fingerprints {hashes}")
 
         step(3, "save SHA-256 fingerprints on the Mac and in the repo")
-        write_fingerprints({"files": want, "started": start_stamp})
+        write_fingerprints({"files": want, "started": start_stamp, "files_written": written_at})
 
-        step(4, "on-demand backup and wait")
-        before = job_ids()
-        ok, _ = az_ok(
+        step(4, "on-demand backup and wait for that job")
+        before = {job_id_of(job) for job in list_jobs() if job_id_of(job)}
+        ok, started_job = az_ok(
             "dataprotection", "backup-instance", "adhoc-backup",
             "--rule-name", RULE,
             "-g", GROUP, "--vault-name", VAULT, "-n", INSTANCE,
-            timeout=BACKUP_TIMEOUT,
+            "--no-wait",
+            timeout=READ_TIMEOUT,
         )
         if not ok:
-            waited, statuses = wait_for_jobs(before, BACKUP_TIMEOUT)
-            if not waited:
-                return fail(f"backup job {statuses}")
-        point = latest_recovery_point()
+            return fail("backup trigger failed")
+        backup_job_id = job_id_of(started_job) or wait_for_new_job_id(before, "backup")
+        waited, status = wait_for_job(backup_job_id, BACKUP_TIMEOUT)
+        if not waited:
+            return fail(f"backup job {backup_job_id} {status}")
+        point = recovery_point_after(written_at)
         point_id = recovery_point_id(point)
         if not point_id:
-            return fail("no recovery point after backup")
+            return fail("no recovery point newer than the test files")
 
         step(5, "overwrite one file and delete one file")
         damaged = run_command(DAMAGE) or ""
@@ -392,16 +550,22 @@ def live_run():
             if not isinstance(request, dict):
                 return fail("could not build the restore request")
             request_path.write_text(json.dumps(request))
+            before_restore = {job_id_of(job) for job in list_jobs() if job_id_of(job)}
             restore_started = time.time()
-            ok, _ = az_ok(
+            ok, started_restore = az_ok(
                 "dataprotection", "backup-instance", "restore", "trigger",
                 "-g", GROUP, "--vault-name", VAULT, "-n", INSTANCE,
                 "--restore-request-object", str(request_path),
-                timeout=RESTORE_TIMEOUT,
+                "--no-wait",
+                timeout=READ_TIMEOUT,
             )
+            if not ok:
+                return fail("restore trigger failed")
+            restore_job_id = job_id_of(started_restore) or wait_for_new_job_id(before_restore, "restore")
+            waited, status = wait_for_job(restore_job_id, RESTORE_TIMEOUT)
             restore_finished = time.time()
-        if not ok:
-            return fail("restore trigger failed")
+        if not waited:
+            return fail(f"restore job {restore_job_id} {status}")
         restored = az("disk", "show", "-g", GROUP, "-n", RESTORED)
         if not restored or restored.get("name") != RESTORED:
             return fail("disk-restored was not created")
@@ -437,6 +601,7 @@ def live_run():
         write_fingerprints({
             "files": want,
             "started": start_stamp,
+            "files_written": written_at,
             "restore_started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(restore_started)),
             "restore_finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(restore_finished)),
             "restore_minutes": minutes,
