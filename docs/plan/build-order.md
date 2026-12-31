@@ -70,7 +70,7 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** a sale lowers stock once even if sent twice, a failed sale raises an alert, and the restock email matches the data.
 
 ## Step 6. Networking, then backup phase two
-**Status:** built and proven 31 December (26 of 26 checks, 3 of 3 proofs); firewall off, teardown left.
+**Status:** built and proven 31 December (26 of 26 checks, 3 of 3 proofs); torn down 31 December. Backup phase two is next.
 
 - [ ] Hub and spoke: records wing and reporting wing
 - [ ] Basic Azure Firewall, on only for proof sessions, torn down after each

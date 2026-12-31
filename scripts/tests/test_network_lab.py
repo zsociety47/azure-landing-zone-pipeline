@@ -140,6 +140,15 @@ class NetworkLabTest(unittest.TestCase):
         self.assertIn("Microsoft.Network/virtualNetworks/subnets/write", PLATFORM_ROLES)
         self.assertIn("Microsoft.Network/networkSecurityGroups/join/action", PLATFORM_ROLES)
         self.assertIn("Microsoft.Network/routeTables/join/action", PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/natGateways/write", PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/natGateways/join/action", PLATFORM_ROLES)
+        self.assertIn("Microsoft.Network/publicIPAddresses/join/action", PLATFORM_ROLES)
+
+    def test_labs_list_includes_disk(self):
+        self.assertEqual(LABS["labs"]["disk"]["expires_on"], "2027-01-31")
+        self.assertTrue(LABS["labs"]["disk"]["network_teardown"])
+        self.assertTrue(LABS["labs"]["disk"]["copies_group"])
+        self.assertNotIn("copies_group", LABS["labs"]["network"])
 
     def test_lab_workflow_passes_firewall_only_for_network(self):
         self.assertIn("firewall:", LAB_WORKFLOW)

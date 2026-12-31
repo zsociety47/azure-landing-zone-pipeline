@@ -155,6 +155,15 @@ run "plans_one_lab" {
   }
 
   assert {
+    condition = (
+      length(azurerm_resource_group.copies) == 0 &&
+      length(azurerm_role_assignment.plan_copies_reader) == 0 &&
+      length(azurerm_role_assignment.teardown_copies) == 0
+    )
+    error_message = "The copies group must stay off unless copies_group is true."
+  }
+
+  assert {
     condition     = length(azurerm_role_assignment.uami_workspace) == 0
     error_message = "Workspace roles must stay off unless workspace_roles lists a role."
   }
@@ -388,6 +397,52 @@ run "assigns_network_teardown_when_flag_true" {
     )
     error_message = "id-teardown must get the network teardown role on the lab group, and keep the Lab Teardown role."
   }
+}
+
+run "creates_copies_group_when_flag_true" {
+  command = plan
+
+  variables {
+    name         = "disk"
+    copies_group = true
+  }
+
+  assert {
+    condition     = azurerm_resource_group.copies[0].name == "rg-diskcopies-zeon01"
+    error_message = "The copies group name must be rg-diskcopies-<suffix>."
+  }
+
+  assert {
+    condition = (
+      azurerm_resource_group.copies[0].tags["owner"] == "zeon" &&
+      azurerm_resource_group.copies[0].tags["project"] == "azure-landing-zone-pipeline" &&
+      azurerm_resource_group.copies[0].tags["expires-on"] == "2026-12-31" &&
+      length(azurerm_resource_group.copies[0].tags) == 3
+    )
+    error_message = "The copies group must have owner, project, and expires-on tags."
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.plan_copies_reader) == 1 &&
+      azurerm_role_assignment.plan_copies_reader[0].role_definition_name == "Reader" &&
+      length(azurerm_role_assignment.teardown_copies) == 1 &&
+      azurerm_role_assignment.teardown_copies[0].role_definition_id == var.teardown_role_definition_id
+    )
+    error_message = "The copies group must get Reader for the plan identity and Lab Teardown for id-teardown, and nothing else."
+  }
+}
+
+run "rejects_copies_group_outside_disk" {
+  command = plan
+
+  variables {
+    copies_group = true
+  }
+
+  expect_failures = [
+    var.copies_group,
+  ]
 }
 
 run "rejects_bad_name" {

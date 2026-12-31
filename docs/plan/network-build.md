@@ -1,6 +1,6 @@
 # Network build plan: hub and two spokes
 
-28 December 2026. Plan only. Nothing in this file is built. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind. Made-up data only.
+28 December 2026. Built, proven, and torn down 31 December 2026. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind. Made-up data only.
 
 Agreed design: [network.md](network.md). Picture: [hub and spoke](../diagrams/network-hub-spoke.md). Cost and solo choices: [compromises.md](compromises.md).
 

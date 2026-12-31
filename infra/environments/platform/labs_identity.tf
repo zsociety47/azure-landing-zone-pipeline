@@ -143,24 +143,32 @@ resource "azurerm_role_definition" "platform_links" {
   assignable_scopes = [data.azurerm_subscription.current.id]
 }
 
-# Update a subnet, and join a network security group and a route table.
-# Destroy needs all three. Assigned on the network lab group only, and
-# only when that lab sets network_teardown. Lab Teardown stays read and
-# delete. The 31 December destroy detached the store subnet, which held
-# only a network security group, then failed on both spoke subnets, which
-# still held a network security group and a route table. Microsoft lists
-# join/action as the permission to join those two resources, so those
-# two actions are added after that destroy asked for them.
+# Update a subnet, join a network security group and a route table, write
+# a NAT gateway, and join a NAT gateway and a public IP. Destroy of the
+# network lab needed the first three. The disk lab is assumed to need the
+# last three to detach a NAT gateway; that has not been proven by a failed
+# destroy. Assigned on a lab group only when that lab sets
+# network_teardown. Lab Teardown stays read and delete. The 31 December
+# destroy detached the store subnet, which held only a network security
+# group, then failed on both spoke subnets, which still held a network
+# security group and a route table. Microsoft lists join/action as the
+# permission to join those two resources, so those two actions were added
+# after that destroy asked for them. Zeon picked option A on 31 December:
+# add the three disk actions to this same role rather than a delete-only
+# teardown.
 resource "azurerm_role_definition" "network_teardown" {
   name        = "Lab Network Teardown (${var.name_suffix})"
   scope       = data.azurerm_subscription.current.id
-  description = "Detach network security groups and route tables from subnets. Assigned on the network lab resource group only."
+  description = "Detach subnet associations, and write or join a NAT gateway and join a public IP. Assigned on a lab resource group only when that lab sets network_teardown."
 
   permissions {
     actions = [
       "Microsoft.Network/virtualNetworks/subnets/write",
       "Microsoft.Network/networkSecurityGroups/join/action",
       "Microsoft.Network/routeTables/join/action",
+      "Microsoft.Network/natGateways/write",
+      "Microsoft.Network/natGateways/join/action",
+      "Microsoft.Network/publicIPAddresses/join/action",
     ]
   }
 

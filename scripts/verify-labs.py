@@ -167,15 +167,22 @@ def main():
 
         callback = spec.get("callback_url_access") is True
         app_settings = spec.get("app_settings_read") is True
+        copies_group = spec.get("copies_group") is True
+        copies_name = f"rg-{lab}copies-{SUFFIX}"
+        copies_id = f"{SUB}/resourceGroups/{copies_name}"
         plan_want = [("Reader", "lab group"), ("Storage Blob Data Reader", "lab container")]
+        plan_scopes = {
+            group_id: "lab group",
+            container_id: "lab container",
+        }
         if callback:
             plan_want.append((CALLBACK_ROLE, "lab group"))
         if app_settings:
             plan_want.append((APP_SETTINGS_ROLE, "lab group"))
-        plan_got = held(principals.get(f"id-plan-{lab}"), {
-            group_id: "lab group",
-            container_id: "lab container",
-        })
+        if copies_group:
+            plan_want.append(("Reader", "copies group"))
+            plan_scopes[copies_id] = "copies group"
+        plan_got = held(principals.get(f"id-plan-{lab}"), plan_scopes)
         plan_label = f"id-plan-{lab} holds exactly Reader on the group and Blob Data Reader on its container"
         extra_plan_roles = [role for flag, role in ((callback, CALLBACK_ROLE), (app_settings, APP_SETTINGS_ROLE)) if flag]
         if extra_plan_roles:
@@ -183,6 +190,8 @@ def main():
                 f"id-plan-{lab} holds exactly Reader and {', '.join(extra_plan_roles)} "
                 f"on the group and Blob Data Reader on its container"
             )
+        if copies_group:
+            plan_label = f"{plan_label}, and Reader on {copies_name}"
         check(number, plan_label,
               principals.get(f"id-plan-{lab}") is not None and plan_got == sorted(plan_want), plan_got)
         number += 1
@@ -274,6 +283,21 @@ def main():
               teardown_id is not None and teardown_on_lab == sorted(teardown_want), teardown_on_lab)
         number += 1
 
+        if copies_group:
+            copies = az("group", "show", "-n", copies_name) or {}
+            check(number, f"{copies_name} exists with owner, project, and expires-on tags",
+                  copies.get("tags") == want_tags, copies.get("tags", "missing"))
+            number += 1
+            teardown_on_copies = sorted(
+                a["roleDefinitionName"]
+                for a in assignments
+                if teardown_id and a["principalId"] == teardown_id
+                and a["scope"].lower() == copies_id.lower()
+            )
+            check(number, f"id-teardown holds Lab Teardown on {copies_name}",
+                  teardown_id is not None and teardown_on_copies == [TEARDOWN_ROLE], teardown_on_copies)
+            number += 1
+
         if lab == "cost":
             resources = az("resource", "list", "-g", group_name) or []
             state, found = cost_lab_state(resources)
@@ -287,6 +311,11 @@ def main():
 
     allowed = set(KEEP_GROUPS)
     allowed.update(f"rg-{lab}-{SUFFIX}" for lab in labs)
+    allowed.update(
+        f"rg-{lab}copies-{SUFFIX}"
+        for lab, spec in labs.items()
+        if spec.get("copies_group") is True
+    )
     orphans = sorted(
         g["name"] for g in groups
         if g.get("name", "").startswith("rg-") and g["name"].endswith(f"-{SUFFIX}")
