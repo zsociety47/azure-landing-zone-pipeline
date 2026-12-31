@@ -74,6 +74,26 @@ def inbound_allows(rules):
     ]
 
 
+def policy_repeating_intervals(policy):
+    """Hourly intervals from the live policy shape.
+
+    Azure returns properties.policyRules[].trigger.schedule.repeatingTimeIntervals.
+    """
+    intervals = []
+    policy_props = (policy or {}).get("properties") or (policy or {})
+    for rule in policy_props.get("policyRules") or []:
+        trigger = rule.get("trigger") or {}
+        schedule = trigger.get("schedule") or {}
+        intervals.extend(schedule.get("repeatingTimeIntervals") or [])
+    return intervals
+
+
+def policy_repeats_hourly(policy):
+    intervals = policy_repeating_intervals(policy)
+    hourly = any(item.endswith("/PT1H") or item.endswith("PT1H") for item in intervals)
+    return hourly, intervals
+
+
 def nic_has_public_ip(nic_name):
     nic = az("network", "nic", "show", "-g", GROUP, "-n", nic_name) or {}
     for config in nic.get("ipConfigurations") or []:
@@ -135,12 +155,7 @@ def main():
           immutable)
 
     policy = az("dataprotection", "backup-policy", "show", "-g", GROUP, "-v", VAULT, "-n", POLICY) or {}
-    intervals = []
-    policy_props = policy.get("properties") or policy
-    for rule in policy_props.get("policyRules") or []:
-        trigger = rule.get("trigger") or {}
-        intervals.extend(trigger.get("scheduleRepeatingTimeIntervals") or [])
-    hourly = any(item.endswith("/PT1H") or item.endswith("PT1H") for item in intervals)
+    hourly, intervals = policy_repeats_hourly(policy)
     check(16, f"{POLICY} repeats every hour", hourly, intervals or policy.get("name") or "missing")
 
     instances = az("dataprotection", "backup-instance", "list", "-g", GROUP, "-v", VAULT)
