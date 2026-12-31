@@ -2,7 +2,11 @@
 """Unit tests for the disk restore script. No Azure calls."""
 import importlib.util
 import io
+import os
 import pathlib
+import stat
+import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -128,10 +132,25 @@ class DiskRestoreTest(unittest.TestCase):
         buf = io.StringIO()
         with mock.patch.object(restore, "az", side_effect=fake.az), mock.patch.object(
             restore, "az_ok", side_effect=az_ok
-        ), mock.patch.object(restore, "run_command", return_value="UNMOUNTED"), mock.patch("sys.stdout", buf):
+        ), mock.patch.object(restore, "run_command", return_value="UNMOUNTED\nOK\n"), mock.patch("sys.stdout", buf):
             ok = restore.restore_to_original()
         self.assertTrue(ok)
         self.assertEqual(fake.attached, ["disk-data"])
+
+    def test_cleanup_does_not_detach_unless_unmount_reports_ok(self):
+        fake = FakeAzure()
+        fake.attached = ["disk-restored"]
+        fake.restored = True
+        buf = io.StringIO()
+        with mock.patch.object(restore, "az", side_effect=fake.az), mock.patch.object(
+            restore, "az_ok", side_effect=fake.az_ok
+        ), mock.patch.object(restore, "run_command", return_value=None), mock.patch("sys.stdout", buf):
+            ok = restore.restore_to_original()
+        self.assertFalse(ok)
+        self.assertEqual(fake.attached, ["disk-restored"])
+        self.assertIn("unmount did not report OK", buf.getvalue())
+        detach_calls = [call for call in fake.calls if call[:3] == ("vm", "disk", "detach")]
+        self.assertEqual(detach_calls, [])
 
     def test_disk_path_uses_nvme_lun_and_refuses_unsafe_format(self):
         self.assertEqual(restore.LUN_PATH, "/dev/disk/azure/data/by-lun/0")
@@ -226,6 +245,67 @@ class DiskRestoreTest(unittest.TestCase):
             ok, status = restore.wait_for_job("adhoc-1", 30)
         self.assertFalse(ok)
         self.assertEqual(status, "InProgress")
+
+    def test_guest_wrappers_reach_bash_when_started_by_dash(self):
+        self.assertTrue(pathlib.Path("/bin/dash").exists())
+        self.assertTrue(pathlib.Path("/bin/bash").exists())
+        proof = "set -euo pipefail\necho \"$BASH_VERSION\"\n"
+        wrappers = [restore.bash_wrapper(script) for script in restore.GUEST_SCRIPTS]
+        wrappers.append(restore.bash_wrapper(proof))
+        with tempfile.TemporaryDirectory() as tmp:
+            stub_dir = pathlib.Path(tmp) / "bin"
+            stub_dir.mkdir()
+            for name in (
+                "sudo", "lsblk", "readlink", "blkid", "mkdir", "mount",
+                "mountpoint", "tee", "sha256sum", "umount", "sync", "mkfs.ext4",
+            ):
+                stub = stub_dir / name
+                stub.write_text("#!/bin/bash\nexit 0\n")
+                stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+            env = os.environ.copy()
+            env["PATH"] = f"{stub_dir}:{env.get('PATH', '')}"
+            for wrapper in wrappers:
+                self.assertTrue(wrapper.startswith("bash <<'DISK_RESTORE_GUEST'\n"))
+                run = subprocess.run(
+                    ["/bin/dash", "-c", wrapper],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                combined = (run.stdout or "") + (run.stderr or "")
+                self.assertNotIn("Illegal option -o pipefail", combined)
+                self.assertNotIn("pipefail", run.stderr or "")
+            proof_run = subprocess.run(
+                ["/bin/dash", "-c", restore.bash_wrapper(proof)],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(proof_run.returncode, 0)
+        self.assertRegex(proof_run.stdout, r"[0-9]+\.[0-9]+")
+        self.assertIn("OK", proof_run.stdout.splitlines())
+
+    def test_run_command_requires_ok_and_prints_stderr(self):
+        message = {
+            "value": [{
+                "message": "Enable succeeded:\n[stdout]\n\n[stderr]\nIllegal option -o pipefail\n"
+            }]
+        }
+        buf = io.StringIO()
+        with mock.patch.object(restore, "az", return_value=message), mock.patch("sys.stdout", buf):
+            text = restore.run_command("set -euo pipefail\necho hi\n")
+        self.assertIsNone(text)
+        self.assertIn("FAIL  guest stderr:", buf.getvalue())
+        self.assertIn("Illegal option -o pipefail", buf.getvalue())
+
+        ok_message = {
+            "value": [{
+                "message": "Enable succeeded:\n[stdout]\n5.2.21(1)-release\nOK\n[stderr]\n"
+            }]
+        }
+        with mock.patch.object(restore, "az", return_value=ok_message):
+            text = restore.run_command("set -euo pipefail\necho \"$BASH_VERSION\"\n")
+        self.assertTrue(restore.guest_ok(text))
+        self.assertIn("5.2.21", text)
 
 
 if __name__ == "__main__":
