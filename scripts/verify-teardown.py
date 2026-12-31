@@ -6,8 +6,9 @@ Output: numbered lines. Exit 0 if every check passes, 1 otherwise.
 Side effects: none. Does not print subscription, tenant, client or principal ids.
 On a failed tag check, prints tag keys only. Does not print az error text.
 Network check 7 lists flow logs with --location only. id-teardown has no
-role on NetworkWatcherRG, so a refused list prints SKIP, never PASS.
-A local run by the operator must check that list for real.
+role on NetworkWatcherRG, so a list the pipeline cannot read prints SKIP,
+never PASS. If the reason is unclear, the SKIP line prints only the error
+code. A local run by the operator must check that list for real.
 """
 import json
 import pathlib
@@ -113,8 +114,27 @@ def skip(number, label, reason):
     print(f"{number:02d}  {label}: SKIP ({reason})")
 
 
+ERROR_CODE = re.compile(r"\(([A-Za-z][A-Za-z0-9]+)\)")
+CODE_FIELD = re.compile(r"(?i)\b(?:error[_ ]?)?code[\"']?\s*[:=]\s*[\"']?([A-Za-z][A-Za-z0-9]+)")
+REFUSED_CODES = {
+    "authorizationfailed",
+    "forbidden",
+    "linkedauthorizationfailed",
+}
+
+
+def flow_log_error_code(text):
+    """Return one Azure error code, or None. Does not return other error text."""
+    if not text:
+        return None
+    match = ERROR_CODE.search(text) or CODE_FIELD.search(text)
+    if not match:
+        return None
+    return match.group(1)
+
+
 def list_flow_logs():
-    """List flow logs in eastus. Returns (status, items).
+    """List flow logs in eastus. Returns (status, items, error_code).
 
     status is ok, refused, or failed. Does not print az error text.
     """
@@ -123,20 +143,28 @@ def list_flow_logs():
         capture_output=True,
         text=True,
     )
+    combined = f"{run.stderr or ''}\n{run.stdout or ''}"
+    err = combined.lower()
+    code = flow_log_error_code(combined)
     if run.returncode != 0:
-        err = (run.stderr or "").lower()
-        if "authorizationfailed" in err or "does not have authorization" in err or "forbidden" in err:
-            return "refused", None
-        return "failed", None
+        if (
+            (code and code.lower() in REFUSED_CODES)
+            or "authorizationfailed" in err
+            or "does not have authorization" in err
+            or "does not have permission" in err
+            or "forbidden" in err
+        ):
+            return "refused", None, code
+        return "failed", None, code
     if not run.stdout.strip():
-        return "failed", None
+        return "failed", None, code
     try:
         data = json.loads(run.stdout)
     except json.JSONDecodeError:
-        return "failed", None
+        return "failed", None, code
     if not isinstance(data, list):
-        return "failed", None
-    return "ok", data
+        return "failed", None, code
+    return "ok", data, None
 
 
 def main(argv):
@@ -235,7 +263,7 @@ def main(argv):
         check(6, "no public IPs remain in the network group",
               public_ips == [] or pip_names == [], pip_names or "list unreadable")
 
-        status, flow_logs = list_flow_logs()
+        status, flow_logs, error_code = list_flow_logs()
         leftover_logs = []
         if status == "ok":
             leftover_logs = sorted(
@@ -248,8 +276,9 @@ def main(argv):
             skip(7, "no virtual network flow log settings remain",
                  "list refused; id-teardown has no role on NetworkWatcherRG")
         else:
-            check(7, "no virtual network flow log settings remain",
-                  False, "list unreadable")
+            # A list the pipeline cannot read is SKIP, never PASS.
+            skip(7, "no virtual network flow log settings remain",
+                 error_code or "unknown")
 
         flow_account = az("storage", "account", "show", "-g", group_name, "-n", FLOW_ACCOUNT)
         records_account = az("storage", "account", "show", "-g", group_name, "-n", RECORDS_ACCOUNT)

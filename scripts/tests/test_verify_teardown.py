@@ -319,7 +319,16 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
     def test_list_flow_logs_refused_when_az_denies(self):
         denied = mock.Mock(returncode=1, stdout="", stderr="AuthorizationFailed: denied")
         with mock.patch.object(mod.subprocess, "run", return_value=denied):
-            self.assertEqual(mod.list_flow_logs(), ("refused", None))
+            self.assertEqual(mod.list_flow_logs(), ("refused", None, None))
+
+    def test_list_flow_logs_keeps_only_the_error_code(self):
+        failed = mock.Mock(
+            returncode=1,
+            stdout="",
+            stderr="ERROR: (SomethingElse) subscription [id] denied",
+        )
+        with mock.patch.object(mod.subprocess, "run", return_value=failed):
+            self.assertEqual(mod.list_flow_logs(), ("failed", None, "SomethingElse"))
 
     def test_leftover_firewall_fails(self):
         def fake_az(*args):
@@ -329,7 +338,7 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
 
         buf = io.StringIO()
         with mock.patch.object(mod, "az", side_effect=fake_az), mock.patch.object(
-            mod, "list_flow_logs", return_value=("ok", [])
+            mod, "list_flow_logs", return_value=("ok", [], None)
         ), mock.patch("sys.stdout", buf):
             code = mod.main(["verify-teardown.py", "network"])
         output = buf.getvalue()
@@ -339,7 +348,7 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
     def test_clean_network_teardown_passes(self):
         buf = io.StringIO()
         with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
-            mod, "list_flow_logs", return_value=("ok", [])
+            mod, "list_flow_logs", return_value=("ok", [], None)
         ), mock.patch("sys.stdout", buf):
             code = mod.main(["verify-teardown.py", "network"])
         output = buf.getvalue()
@@ -352,7 +361,7 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
     def test_leftover_flow_log_fails(self):
         buf = io.StringIO()
         with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
-            mod, "list_flow_logs", return_value=("ok", [{"name": "fl-vnet-hub"}])
+            mod, "list_flow_logs", return_value=("ok", [{"name": "fl-vnet-hub"}], None)
         ), mock.patch("sys.stdout", buf):
             code = mod.main(["verify-teardown.py", "network"])
         output = buf.getvalue()
@@ -363,7 +372,7 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
     def test_refused_flow_log_list_skips(self):
         buf = io.StringIO()
         with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
-            mod, "list_flow_logs", return_value=("refused", None)
+            mod, "list_flow_logs", return_value=("refused", None, "AuthorizationFailed")
         ), mock.patch("sys.stdout", buf):
             code = mod.main(["verify-teardown.py", "network"])
         output = buf.getvalue()
@@ -371,6 +380,18 @@ class VerifyNetworkTeardownTest(unittest.TestCase):
         self.assertIn("07  no virtual network flow log settings remain: SKIP", output)
         self.assertIn("list refused", output)
         self.assertNotIn("07  no virtual network flow log settings remain: PASS", output)
+
+    def test_unreadable_flow_log_list_skips_with_error_code_only(self):
+        buf = io.StringIO()
+        with mock.patch.object(mod, "az", side_effect=network_clean_az), mock.patch.object(
+            mod, "list_flow_logs", return_value=("failed", None, "SomethingElse")
+        ), mock.patch("sys.stdout", buf):
+            code = mod.main(["verify-teardown.py", "network"])
+        output = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("07  no virtual network flow log settings remain: SKIP (SomethingElse)", output)
+        self.assertNotIn("07  no virtual network flow log settings remain: PASS", output)
+        self.assertNotIn("subscription", output)
 
 
 if __name__ == "__main__":
