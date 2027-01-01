@@ -85,7 +85,7 @@ class DiskLabTest(unittest.TestCase):
         self.assertTrue(LABS["labs"]["disk"]["network_teardown"])
         self.assertTrue(LABS["labs"]["disk"]["copies_group"])
         self.assertTrue(LABS["labs"]["disk"]["platform_links"])
-        self.assertTrue(LABS["labs"]["disk"]["disk_backup_roles"])
+        self.assertFalse(LABS["labs"]["disk"]["disk_backup_roles"])
         self.assertIn("disk_backup_roles   = optional(bool, false)", LABS_VARIABLES)
 
     def test_vault_roles_are_gated_and_look_up_live_ids(self):
