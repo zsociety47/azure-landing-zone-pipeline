@@ -15,7 +15,7 @@ Not recorded yet.
 - **What it is:** a scaled-down Azure landing zone for a healthcare migration story: a made-up health system moves newly bought clinics into Azure (designed with HIPAA, the Health Insurance Portability and Accountability Act, safeguards in mind; sample data only), written in Terraform and delivered through GitHub Actions with OpenID Connect (OIDC), so no secrets are stored.
 - **What's automated:** the shared platform owns logging, budget, policy and identity, and it vends each lab a resource group with identities and the access that lab asked for. Labs deploy only their own resources on top of it.
 - **Why it's secure:** GitHub proves who it is with OpenID Connect. No secrets are stored. The alert address is not in the repository.
-- **Status, 31 December 2026:** the platform is built. Cost dashboard, uptime monitor and inventory tracker were proven and torn down. File backup is proven and still running. The network lab is built and proven, with its firewall off. Disk restore is designed, not built.
+- **Status, 31 December 2026:** the platform is built. Cost dashboard, uptime monitor and inventory tracker were proven and torn down. File backup is proven and still running. The network lab is built and proven, with its firewall off. Disk restore is proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven.
 - **The story:** the business problem, how each lab solves it, and how I would build it for a business: [docs/plan/story.md](docs/plan/story.md).
 
 Part of [Cloud Projects](https://github.com/zsociety47/cloud-projects). Technical details are in [Technical findings](#technical-findings) at the bottom.
@@ -171,7 +171,17 @@ The design picture near the top is from 14 December and shows only the early sta
 | 3 | Audit policies (region, public network access) and the lab-group tag rule | applied and verified; tag rule is Deny, the other three Audit |
 | 4 | First lab, teardown test, delete lock | cost lab applied, verified and torn down; delete lock on the state group added by hand 28 December; nightly schedule off |
 
-After these: the network lab (hub and two spokes) is built and proven. Disk restore and a Bicep port are not built.
+After these: the network lab (hub and two spokes) is built and proven. Disk restore is proven on 31 December. A Bicep port is not built.
+
+### Disk restore proof, 31 December
+
+Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven. Fingerprints are in [docs/proofs/disk-restore-fingerprints.json](docs/proofs/disk-restore-fingerprints.json).
+
+![Vault backup jobs with Backup and Restore completed](docs/screenshots/disk-01-backup-jobs.png)
+![Recovery points for backup-disk-data](docs/screenshots/disk-02-recovery-point.png)
+![policy-disk-hourly, every 1 hour, 7 day retention](docs/screenshots/disk-03-policy-hourly.png)
+![disk-restored unattached](docs/screenshots/disk-04-disk-restored.png)
+![vm-disk with disk-data attached](docs/screenshots/disk-05-vm-disk.png)
 
 ## Stage 3
 

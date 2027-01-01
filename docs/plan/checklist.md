@@ -48,7 +48,7 @@ Updated 31 December 2026. Each commit, merge, apply, Azure change and teardown w
 - [x] Inventory: teardown (verify 5 of 5 on 28 December; Smart Detection removed by hand)
 - [ ] Inventory tracker: add it to the uptime monitor
 - [x] Network (hub and spoke): built, proven, and torn down 31 December
-- [ ] Backup phase 2
+- [ ] Backup phase 2: disk restore proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven. Teardown still open
 - [x] Delete lock on the state group (added by hand, 28 December)
 - [ ] README-only repo per lab
 - [ ] Videos and LinkedIn posts

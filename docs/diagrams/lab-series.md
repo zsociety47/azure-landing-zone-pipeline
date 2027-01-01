@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status, 31 December 2026:** the landing zone is built. Cost, uptime, inventory and networking were proven and torn down. File backup is proven and running. Disk restore is designed, not built. This is a scaled-down model on one subscription.
+**Status, 31 December 2026:** the landing zone is built. Cost, uptime, inventory and networking were proven and torn down. File backup is proven and running. Disk restore is proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven. This is a scaled-down model on one subscription.
 
 The platform is like an office building: a room for each team, keys, house rules, a logbook and a cleanup crew. Each lab is a team in one of those rooms.
 
@@ -59,5 +59,5 @@ class a1,a2,a3,b1,b2,b3,c1,c2,c3,d1,d2,d3,d4 lab
 
 ## Still ahead
 
-- Disk restore (backup phase two): designed, not built.
+- Disk restore (backup phase two): proven on 31 December. Failure email, vault logs, and teardown stay open.
 - Teardown of the file backup and network labs.

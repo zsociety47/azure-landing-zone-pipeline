@@ -4,7 +4,7 @@
 
 Made-up company and sample data only. Designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
-**Status, 31 December 2026:** phase 1 built and proven; phase 2 designed, not built. Gray is the platform, blue is phase 1 (cloud files), purple is phase 2 (disk proof).
+**Status, 31 December 2026:** phase 1 built and proven; phase 2 disk restore proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven. Gray is the platform, blue is phase 1 (cloud files), purple is phase 2 (disk proof).
 
 ```mermaid
 flowchart TB
