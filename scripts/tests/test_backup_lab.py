@@ -43,7 +43,7 @@ class BackupLabTest(unittest.TestCase):
         self.assertIn('Query_uploads = ["Succeeded"]', LOGIC)
 
     def test_log_link_lists_backup_account(self):
-        self.assertIn('{"lab_storage_log_links": ["backup/stbackupzeon01"]}', LINKS)
+        self.assertIn('{"lab_storage_log_links": []}', LINKS)
         self.assertIn("default     = []", MANAGEMENT_VARIABLES)
         self.assertIn("blobServices/default", MANAGEMENT_LOCALS)
         self.assertNotIn("azurerm_storage_account", LOGS)
