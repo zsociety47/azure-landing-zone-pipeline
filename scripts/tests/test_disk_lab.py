@@ -31,11 +31,11 @@ class DiskLabTest(unittest.TestCase):
         self.assertIn("count = local.instance_count", BACKUP)
         self.assertNotIn("azurerm_role_assignment", BACKUP)
 
-    def test_disk_lab_turns_backup_instance_on(self):
+    def test_disk_lab_keeps_backup_instance_off(self):
         switches = json.loads(
             (ROOT / "infra/labs/disk/disk.auto.tfvars.json").read_text()
         )
-        self.assertEqual(switches["backup_instance_enabled"], True)
+        self.assertEqual(switches["backup_instance_enabled"], False)
 
     def test_machine_has_no_public_ip_and_uses_fitting_size(self):
         self.assertNotIn("public_ip_address_id", COMPUTE)

@@ -1,6 +1,7 @@
 # Names match the other roots. backup_instance_enabled defaults to
-# false. The disk lab turns it on in disk.auto.tfvars.json after the
-# vault identity holds the disk backup roles.
+# false. The first disk apply leaves it false. Turn it on in
+# disk.auto.tfvars.json only after the vault identity holds the disk
+# backup roles.
 
 variable "owner" {
   description = "Owner tag. This proof uses zeon."
@@ -27,7 +28,7 @@ variable "platform_resource_group_name" {
 }
 
 variable "backup_instance_enabled" {
-  description = "Create the disk backup instance. Default false. The disk lab sets true after the vault roles exist."
+  description = "Create the disk backup instance. Default false. Set true only after the vault roles exist."
   type        = bool
   default     = false
 }

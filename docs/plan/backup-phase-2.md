@@ -35,3 +35,26 @@ Diagrams: [phase two](../diagrams/backup-phase-2.md), [both phases](../diagrams/
 Targets: lose at most one hour of data, restore within one hour.
 Proofs: backup with a timestamp, overwrite and delete recovery, matching fingerprints, real log rows, clean teardown.
 Caveat: the vault lock is off so teardown can finish. A real system holding health records should have it on.
+
+## Rebuild order
+
+A later rebuild uses this order. Do not create the backup instance on the first apply.
+
+1. Disk apply with `backup_instance_enabled` false. The vault, policy, machine, and data disk can exist. The backup instance must not.
+2. Labs run with `disk_backup_roles` on, so the vault identity gets Disk Backup Reader, Disk Snapshot Contributor, and Disk Restore Operator.
+3. Switch `backup_instance_enabled` to true and apply the disk root again.
+4. Run the restore test.
+
+## Preflight, before a first apply
+
+Run these checks before the first apply. Write both outcomes.
+
+- Image generation fits the virtual machine size. `Standard_D2als_v6` with `22_04-lts-gen2` is the pair in the disk code. If Azure refuses that pair, stop and pick a size that accepts generation 2.
+- Disk controller is Non-Volatile Memory Express (NVMe), and the guest path for logical unit number (LUN) 0 is `/dev/disk/azure/data/by-lun/0`. If that path is missing, or LUN 0 is only under `/dev/disk/azure/scsi1/lun0`, stop. Do not format the disk.
+- Guest shell is `bash`. Azure Run Command starts `/bin/sh`, which is dash on this image. If a guest script is not piped to `bash`, stop.
+- State file: look up `landing-zone-disk.tfstate` in container `lab-disk` on `stlabstatezeon01`. If the blob is missing, stop. If the lookup is refused, stop and do not treat that as a missing file.
+- Identities have the rights needed. `id-plan-disk` must be able to plan the disk root. `id-workload-disk` must be able to apply it. `uami-disk` is the machine identity. The vault identity gets the three disk backup roles only in the labs run above. If any of those reads fail, stop.
+
+## Recording
+
+The disk restore video uses the screenshots and the repository. Do not rebuild the disk resources only to record. This recording note is for the disk proof only.
