@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop disk backup, delete recovery points, and remove a restored disk.
+"""Stop disk backup, delete recovery points, and remove the restored disk and VM.
 
 Runs in lab-teardown before terraform destroy, as id-teardown.
 Prints step names only. Does not print ids, error text, or secrets.
@@ -9,6 +9,11 @@ that removes recovery points. After delete, a missing instance counts
 as done, even if the command-line tool reported a failure. Snapshot
 and restored-disk deletes are */delete on the copies group and the
 lab group.
+Deleting vm-disk uses the existing delete right, so the data disk does
+not need a virtual machine write. The OS disk delete option is Detach,
+so the OS disk is deleted after the VM is gone. disk-data stays for
+Terraform. This VM step runs even when the backup vault is already gone.
+--dry-run prints what the VM step would delete and changes nothing.
 Only a real not-found may print that the vault is already gone. Any
 other read or delete failure exits 1. Long deletes may take more than
 60 seconds.
@@ -24,6 +29,9 @@ GROUP = f"rg-disk-{SUFFIX}"
 COPIES = f"rg-diskcopies-{SUFFIX}"
 VAULT = "bvault-disk"
 RESTORED = "disk-restored"
+VM = "vm-disk"
+DATA_DISK = "disk-data"
+OS_DISK_PREFIX = "vm-disk_OsDisk_"
 READ_TIMEOUT = 60
 DELETE_TIMEOUT = 600
 POLL_SECONDS = 10
@@ -89,7 +97,139 @@ def wait_until_instance_gone(name, timeout=None):
         time.sleep(POLL_SECONDS)
 
 
-def main():
+def wait_until_gone(show_args, timeout=None):
+    """Poll one show call until Azure says the resource is missing."""
+    if timeout is None:
+        timeout = DELETE_TIMEOUT
+    deadline = time.time() + timeout
+    while True:
+        _, err = az(*show_args)
+        if err == "not_found":
+            return True
+        if err:
+            return False
+        if time.time() >= deadline:
+            return False
+        time.sleep(POLL_SECONDS)
+
+
+def os_disk_name(vm):
+    profile = (vm or {}).get("storageProfile") or {}
+    os_disk = profile.get("osDisk") or {}
+    name = os_disk.get("name")
+    if isinstance(name, str) and name.startswith(OS_DISK_PREFIX):
+        return name
+    return None
+
+
+def leftover_os_disks():
+    disks, err = az("disk", "list", "-g", GROUP)
+    if err or not isinstance(disks, list):
+        return None, "failed"
+    names = [
+        item.get("name")
+        for item in disks
+        if isinstance(item.get("name"), str) and item.get("name").startswith(OS_DISK_PREFIX)
+    ]
+    return names, None
+
+
+def plan_vm_delete():
+    """Read what the VM step would delete. Does not delete."""
+    vm, vm_err = az("vm", "show", "-g", GROUP, "-n", VM)
+    if vm_err == "not_found":
+        names, list_err = leftover_os_disks()
+        if list_err:
+            return None, "Could not list leftover OS disks."
+        if len(names) > 1:
+            return None, "More than one leftover OS disk."
+        return {"vm": False, "os_disk": len(names) == 1}, None
+    if vm_err or not vm:
+        return None, "Could not read vm-disk."
+    if not os_disk_name(vm):
+        return None, "Could not read the OS disk name."
+    return {"vm": True, "os_disk": True}, None
+
+
+def delete_named_disk(name):
+    _, delete_err = az("disk", "delete", "-g", GROUP, "-n", name, "--yes", timeout=DELETE_TIMEOUT)
+    gone = delete_err == "not_found"
+    if not gone:
+        _, show_err = az("disk", "show", "-g", GROUP, "-n", name)
+        gone = show_err == "not_found"
+    if not gone:
+        gone = wait_until_gone(("disk", "show", "-g", GROUP, "-n", name))
+    return gone
+
+
+def remove_vm_and_os_disk():
+    plan, plan_err = plan_vm_delete()
+    if plan_err:
+        print(plan_err)
+        return 1
+    os_name = None
+    if plan["vm"]:
+        vm, vm_err = az("vm", "show", "-g", GROUP, "-n", VM)
+        if vm_err or not vm:
+            print("Could not read vm-disk.")
+            return 1
+        os_name = os_disk_name(vm)
+        if not os_name:
+            print("Could not read the OS disk name.")
+            return 1
+        _, delete_err = az("vm", "delete", "-g", GROUP, "-n", VM, "--yes", timeout=DELETE_TIMEOUT)
+        gone = delete_err == "not_found"
+        if not gone:
+            _, show_err = az("vm", "show", "-g", GROUP, "-n", VM)
+            gone = show_err == "not_found"
+        if not gone:
+            gone = wait_until_gone(("vm", "show", "-g", GROUP, "-n", VM))
+        if not gone:
+            print("Could not delete vm-disk.")
+            return 1
+        print("Deleted vm-disk.")
+    else:
+        print("No vm-disk to remove.")
+        names, list_err = leftover_os_disks()
+        if list_err:
+            print("Could not list leftover OS disks.")
+            return 1
+        if len(names) > 1:
+            print("More than one leftover OS disk.")
+            return 1
+        os_name = names[0] if names else None
+    if os_name:
+        if not delete_named_disk(os_name):
+            print("Could not delete the OS disk.")
+            return 1
+        print("Deleted the OS disk.")
+    else:
+        print("No OS disk to remove.")
+    return 0
+
+
+def dry_run():
+    plan, plan_err = plan_vm_delete()
+    if plan_err:
+        print(plan_err)
+        return 1
+    if plan["vm"]:
+        print("Would delete vm-disk.")
+    else:
+        print("Would not delete vm-disk.")
+    if plan["os_disk"]:
+        print("Would delete the OS disk.")
+    else:
+        print("Would not delete the OS disk.")
+    print(f"Would leave {DATA_DISK}.")
+    return 0
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if "--dry-run" in args:
+        return dry_run()
+
     vault, vault_err = az("dataprotection", "backup-vault", "show", "-g", GROUP, "-v", VAULT)
     if vault_err == "not_found":
         print("No backup vault to clean.")
@@ -178,7 +318,8 @@ def main():
         print(f"Deleted {RESTORED}.")
     else:
         print(f"No {RESTORED} disk to remove.")
-    return 0
+
+    return remove_vm_and_os_disk()
 
 
 if __name__ == "__main__":
