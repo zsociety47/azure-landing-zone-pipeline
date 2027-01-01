@@ -5,8 +5,10 @@ Runs in lab-teardown before terraform destroy, as id-teardown.
 Prints step names only. Does not print ids, error text, or secrets.
 Lab Teardown is */read and */delete. Stop protection is an action, so
 that step may be refused. Delete of the backup instance is the step
-that removes recovery points. Snapshot and restored-disk deletes are
-*/delete on the copies group and the lab group.
+that removes recovery points. After delete, a missing instance counts
+as done, even if the command-line tool reported a failure. Snapshot
+and restored-disk deletes are */delete on the copies group and the
+lab group.
 Only a real not-found may print that the vault is already gone. Any
 other read or delete failure exits 1. Long deletes may take more than
 60 seconds.
@@ -15,6 +17,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 
 SUFFIX = "zeon01"
 GROUP = f"rg-disk-{SUFFIX}"
@@ -23,6 +26,7 @@ VAULT = "bvault-disk"
 RESTORED = "disk-restored"
 READ_TIMEOUT = 60
 DELETE_TIMEOUT = 600
+POLL_SECONDS = 10
 NOT_FOUND = re.compile(
     r"ResourceNotFound|ResourceGroupNotFound|\(NotFound\)|was not found|could not be found",
     re.IGNORECASE,
@@ -57,6 +61,34 @@ def az_ok(*args, timeout=READ_TIMEOUT):
     return err is None, data
 
 
+def instance_gone(name):
+    """True only when Azure says this backup instance is missing."""
+    _, err = az(
+        "dataprotection", "backup-instance", "show",
+        "-g", GROUP, "--vault-name", VAULT, "-n", name,
+    )
+    return err == "not_found"
+
+
+def wait_until_instance_gone(name, timeout=None):
+    """Poll until the instance is missing, a read fails, or time runs out."""
+    if timeout is None:
+        timeout = DELETE_TIMEOUT
+    deadline = time.time() + timeout
+    while True:
+        _, err = az(
+            "dataprotection", "backup-instance", "show",
+            "-g", GROUP, "--vault-name", VAULT, "-n", name,
+        )
+        if err == "not_found":
+            return True
+        if err:
+            return False
+        if time.time() >= deadline:
+            return False
+        time.sleep(POLL_SECONDS)
+
+
 def main():
     vault, vault_err = az("dataprotection", "backup-vault", "show", "-g", GROUP, "-v", VAULT)
     if vault_err == "not_found":
@@ -83,12 +115,15 @@ def main():
                 print(f"Stopped backup instance {name}.")
             else:
                 print(f"Stop protection refused or failed for {name}.")
-            deleted, _ = az_ok(
+            _, delete_err = az(
                 "dataprotection", "backup-instance", "delete",
                 "-g", GROUP, "--vault-name", VAULT, "-n", name, "--yes",
                 timeout=DELETE_TIMEOUT,
             )
-            if deleted:
+            gone = delete_err == "not_found" or instance_gone(name)
+            if not gone:
+                gone = wait_until_instance_gone(name)
+            if gone:
                 print(f"Deleted backup instance {name}.")
             else:
                 print(f"Could not delete backup instance {name}.")
