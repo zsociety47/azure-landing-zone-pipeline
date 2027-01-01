@@ -16,7 +16,7 @@ flowchart TB
   end
   subgraph R["Protection for each application's data"]
     b1["File backup (phase one)"]
-    b2["Disk restore (phase two, designed)"]
+    b2["Disk restore (phase two, proven 31 December)"]
   end
   P --> A
   R --> A

@@ -1,6 +1,6 @@
 # Backup phase two: bringing a disk back
 
-26 December 2026. Designed. Stage 2 setup is in a pull request; nothing in phase 2 is applied. Made-up data only, designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
+26 December 2026. Disk restore proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven. Made-up data only, designed with HIPAA (Health Insurance Portability and Accountability Act) safeguards in mind.
 
 ```mermaid
 flowchart TB

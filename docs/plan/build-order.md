@@ -70,15 +70,15 @@ Every step ends the same way: each change is reviewed and approved, verify scrip
 **Done when:** a sale lowers stock once even if sent twice, a failed sale raises an alert, and the restock email matches the data.
 
 ## Step 6. Networking, then backup phase two
-**Status:** built and proven 31 December (26 of 26 checks, 3 of 3 proofs); torn down 31 December. Backup phase two is next.
+**Status:** built and proven 31 December (26 of 26 checks, 3 of 3 proofs); torn down 31 December. Disk restore proven on 31 December. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time). Failure email and vault logs stay designed, not proven.
 
 - [ ] Hub and spoke: records wing and reporting wing
 - [ ] Basic Azure Firewall, on only for proof sessions, torn down after each
 - [ ] Proof: records cannot reach reporting
 - [ ] Proof: an unapproved website is blocked and logged
 - [ ] Proof: records storage cannot be reached from the internet
-- [ ] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat); the private endpoint moved to the networking lab (26 December)
-- [ ] Restore the overwritten and deleted disk records
+- [x] Backup phase two: small virtual machine, disk, backup vault (one location, vault lock off with a written caveat); the private endpoint moved to the networking lab (26 December)
+- [x] Restore the overwritten and deleted disk records. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time).
 - [ ] Update the design document from Standard to Basic firewall
 
 ### Backup phase two, in order (drafted 26 December)
@@ -88,9 +88,9 @@ Comes after the networking items above. Cursor builds; Zeon approves every commi
 2. Platform change, applied by hand: three disk backup roles on the pipeline's allowed list, vault log switch (off), and anything the pipeline needs to build and tear down. Done when the plan shows only those changes.
 3. Lab code, with teardown steps written at the same time: temporary computer (nothing inbound), test disk, vault, group for disk copies, roles, failure email. Done when the first backup job succeeds and soft delete reads as off.
 4. Switch the vault logs on. Done when real log rows appear.
-5. Test from the Mac: overwrite, restore, compare; delete, restore, compare. Done when fingerprints match both times and the times are recorded.
-6. Force one backup failure. Done when the email arrives.
-7. Save screenshots and results in the repo.
+5. Test from the Mac: overwrite, restore, compare; delete, restore, compare. Done 31 December: fingerprints matched. Made-up files. One restore covered both the overwrite and the delete. The restore job took 3.72 minutes (not the full recovery time).
+6. Force one backup failure. Done when the email arrives. Failure email stays designed, not proven.
+7. Save screenshots and results in the repo. Done 31 December: `docs/screenshots/disk-01` to `disk-05`.
 8. Teardown, only on Zeon's word. Done when the teardown check passes (or the vault is waiting out 14 days).
 
 **Done when:** all three network proofs are checked against real logs and the disk restore matches.
